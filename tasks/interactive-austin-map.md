@@ -21,3 +21,8 @@
 - After implementation, `python -m pytest tests/e2e --base-url http://127.0.0.1:8086 --browser-channel chrome --tracing retain-on-failure --screenshot only-on-failure` passed all 33 cases.
 - Compose component checks passed (5 data, 6 API, 2 frontend). The fixture-backed desktop and mobile browser harness passed.
 - Checked OpenFreeMap Liberty directly in Chrome at 1440 × 900 and 390 × 844. Both displayed real tiles, the synthetic overlays, visible attribution, and the real lookup result. The map library and stylesheet are served locally.
+
+## Review follow-up
+
+- **Changes requested** on `97a7a0a77165456d2dc381c3b2bf4668ccb4c127`. Double-click zoom changed coordinates and cleared the result. The open landscape result sheet covered the Zoom out and Reset buttons. Both new Playwright regressions failed before the follow-up.
+- Camera gestures now cancel the pending single-click selection. In short landscape view, the camera buttons sit in a row above the sheet. Both regressions and the full 35-case Playwright suite passed after the changes.

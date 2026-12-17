@@ -78,6 +78,23 @@ def test_camera_movement_preserves_result_and_pin_drag_invalidates_it(basemap_pa
     expect(result).to_have_count(0)
 
 
+def test_double_click_zoom_preserves_pin_and_result(basemap_page):
+    page = basemap_page
+    canvas = page.locator("#basemap canvas")
+    canvas.click()
+    expect(page.locator("#basemap .maplibregl-marker")).to_be_visible()
+    check_flight(page)
+    selection = page.locator("#selection").text_content()
+    status = page.locator(".result-status h3").inner_text()
+    scale = page.locator("#basemap .maplibregl-ctrl-scale")
+    before = scale.inner_text()
+    bounds = canvas.bounding_box()
+    canvas.dblclick(position={"x": bounds["width"] * .3, "y": bounds["height"] * .5})
+    expect(scale).not_to_have_text(before)
+    expect(page.locator("#selection")).to_have_text(selection)
+    expect(page.locator(".result-status h3")).to_have_text(status)
+
+
 @pytest.mark.browser_context_args(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
 def test_mobile_attribution_is_above_result_sheet(basemap_page):
     page = basemap_page
@@ -91,6 +108,25 @@ def test_mobile_attribution_is_above_result_sheet(basemap_page):
     credit = attribution.bounding_box()
     sheet = page.get_by_role("complementary", name="Flight check panel").bounding_box()
     assert credit["y"] + credit["height"] <= sheet["y"] + 1
+
+
+@pytest.mark.browser_context_args(viewport={"width": 667, "height": 375}, is_mobile=True, has_touch=True)
+def test_landscape_camera_controls_are_clear_of_result_sheet(basemap_page):
+    page = basemap_page
+    page.locator("#basemap canvas").tap()
+    expect(page.locator("#basemap .maplibregl-marker")).to_be_visible()
+    check_flight(page)
+    result = page.locator(".result-status h3")
+    status = result.inner_text()
+    for name in ("Zoom out", "Reset to Austin"):
+        button = page.get_by_role("button", name=name, exact=True)
+        assert button.evaluate("""element => {
+            const rect = element.getBoundingClientRect();
+            return element.contains(document.elementFromPoint(
+                rect.x + rect.width / 2, rect.y + rect.height / 2));
+        }"""), name
+        button.tap()
+    expect(result).to_have_text(status)
 
 
 def test_style_failure_keeps_grid_and_lookup_available(page):

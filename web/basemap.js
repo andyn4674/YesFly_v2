@@ -1,4 +1,5 @@
 const libertyStyle = "https://tiles.openfreemap.org/styles/liberty";
+const pinClickDelay = 450;
 const activeOutline = "#9b1c1c";
 const staticColors = [
   { fill: "#b182d9", line: "#6e3aa1" },
@@ -78,9 +79,18 @@ export function createBasemap(container, data, bounds, { onPick, onReady, onUnav
   let areas = [];
   let unavailable = false;
   let hasPin = false;
+  let pendingClick;
 
   const pick = (point) => onPick(point.lat, point.wrap().lng);
-  map.on("click", ({ lngLat }) => pick(lngLat));
+  const cancelClick = () => clearTimeout(pendingClick);
+  map.on("click", ({ lngLat, originalEvent }) => {
+    cancelClick();
+    // Allow the camera's double-click or double-tap handler to claim the gesture.
+    if (originalEvent.detail <= 1) pendingClick = setTimeout(() => pick(lngLat), pinClickDelay);
+  });
+  map.on("dblclick", cancelClick);
+  map.on("movestart", cancelClick);
+  marker.on("dragstart", cancelClick);
   marker.on("dragend", () => pick(marker.getLngLat()));
 
   function reset() {
@@ -95,6 +105,7 @@ export function createBasemap(container, data, bounds, { onPick, onReady, onUnav
   function fail() {
     if (unavailable) return;
     unavailable = true;
+    cancelClick();
     clearTimeout(timeout);
     resize.disconnect();
     map.remove();
@@ -111,6 +122,7 @@ export function createBasemap(container, data, bounds, { onPick, onReady, onUnav
         reset,
         zoomBy: (delta) => map.zoomTo(map.getZoom() + delta, { duration: 0 }),
         setPin(latitude, longitude) {
+          cancelClick();
           marker.setLngLat([longitude, latitude]);
           if (!hasPin) marker.addTo(map);
           hasPin = true;
