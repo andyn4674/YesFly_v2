@@ -8,11 +8,18 @@ from fixture_server import serve
 
 
 def set_coordinates(page, latitude, longitude):
+    edit_flight_if_visible(page)
     if page.locator("#coordinate-controls").get_attribute("open") is None:
         page.get_by_text("Enter coordinates").click()
     page.get_by_label("Latitude").fill(str(latitude))
     page.get_by_label("Longitude").fill(str(longitude))
     page.get_by_role("button", name="Set pin").click()
+
+
+def edit_flight_if_visible(page):
+    edit = page.get_by_role("button", name="Edit flight details")
+    if edit.is_visible():
+        edit.click()
 
 
 def check_flight(page, heading):
@@ -45,15 +52,18 @@ def desktop_check(page, address):
     set_coordinates(page, 30.20, -97.66)
     check_flight(page, "Restriction applies")
     expect(page.get_by_text("Synthetic timed sample dataset")).to_be_visible()
+    edit_flight_if_visible(page)
     page.get_by_label("Planned flight time (UTC)").fill("2027-01-15T20:00")
     expect(page.locator("#timed-legend")).to_contain_text("Inactive at selected time")
     check_flight(page, "No restriction found in sample data")
 
+    edit_flight_if_visible(page)
     page.get_by_label("Planned flight time (UTC)").fill("2027-01-15T18:00")
     set_coordinates(page, 30.18, -97.60)
     check_flight(page, "Coverage unknown")
     expect(page.get_by_text("No sources checked.")).to_be_visible()
 
+    edit_flight_if_visible(page)
     page.get_by_label("Altitude (ft AGL)").fill("-1")
     check_flight(page, "Check the highlighted fields.")
     expect(page.get_by_label("Altitude (ft AGL)")).to_be_focused()

@@ -131,6 +131,7 @@ def test_input_edits_validation_and_failed_request(page):
     submit = page.get_by_role("button", name="Check flight", exact=True).click
     expect_result(page, assert_lookup(check_flight(page, submit), outside))
 
+    page.get_by_role("button", name="Edit flight details").click()
     altitude = page.locator("#altitudeFtAgl")
     altitude.fill("-1")
     expect(page.locator("#result-content")).to_contain_text("Flight details changed. Run a new check.")
@@ -143,3 +144,52 @@ def test_input_edits_validation_and_failed_request(page):
     submit()
     expect(page.get_by_role("heading", name="Could not check flight")).to_be_visible()
     expect(page.get_by_role("heading", name="Coverage unknown")).to_have_count(0)
+
+
+@pytest.mark.browser_context_args(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+def test_mobile_result_sheet_and_edit(page):
+    page.goto("/")
+    expect(page.locator("#layers .map-layer")).to_have_count(4)
+    page.locator("#map").tap()
+    expect(page.locator("#pin")).to_be_visible()
+
+    overlap = next(case for case in BROWSER_CASES if case["id"] == "overlap")
+    flight = {**overlap["request"], "plannedAt": "2027-01-15T18:15:00Z", "altitudeFtAgl": 175}
+    set_flight(page, flight)
+    original_time = page.locator("#plannedAt").input_value()
+    submit = page.get_by_role("button", name="Check flight", exact=True)
+    expect_result(page, assert_lookup(check_flight(page, submit.tap), overlap))
+
+    edit = page.get_by_role("button", name="Edit flight details")
+    expect(edit).to_be_visible()
+    sheet = page.get_by_role("complementary", name="Flight check panel")
+    sheet_bounds = sheet.bounding_box()
+    assert sheet_bounds["y"] > 0
+    assert abs(sheet_bounds["y"] + sheet_bounds["height"] - page.viewport_size["height"]) <= 1
+    expect(page.locator("#flight-form")).to_be_hidden()
+
+    layers = page.get_by_role("button", name="Layers")
+    layers.tap()
+    expect(layers).to_have_attribute("aria-expanded", "true")
+    expect(page.get_by_role("heading", name="Map legend")).to_be_visible()
+    layers.tap()
+
+    edit.tap()
+    expect(page.locator("#plannedAt")).to_have_value(original_time)
+    expect(page.locator("#altitudeFtAgl")).to_have_value(str(flight["altitudeFtAgl"]))
+    expect(page.locator("#pin")).to_be_visible()
+    page.locator("#altitudeFtAgl").fill("151")
+    expect(page.locator("#result-content")).to_contain_text("Flight details changed. Run a new check.")
+    expect(page.get_by_role("heading", name="Restriction applies")).to_have_count(0)
+
+
+@pytest.mark.browser_context_args(viewport={"width": 667, "height": 375}, is_mobile=True, has_touch=True)
+def test_landscape_sheet_exposes_result(page):
+    page.goto("/")
+    expect(page.locator("#layers .map-layer")).to_have_count(4)
+    page.locator("#map").tap()
+    response = check_flight(page, page.get_by_role("button", name="Check flight", exact=True).tap)
+    assert response.ok
+    heading = page.get_by_role("heading", name=HEADINGS[response.json()["status"]], exact=True)
+    expect(heading).to_be_focused()
+    expect(heading).to_be_in_viewport(ratio=1)

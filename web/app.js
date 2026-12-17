@@ -3,6 +3,9 @@ const map = get("map");
 const flightForm = get("flight-form");
 const result = get("result-content");
 const check = get("check");
+const flightPanel = get("flight-panel");
+const sheetToggle = get("sheet-toggle");
+const layersToggle = get("layers-toggle");
 const SVG_NS = "http://www.w3.org/2000/svg";
 const headings = {
   restriction_applies: "Restriction applies",
@@ -10,6 +13,11 @@ const headings = {
   unknown: "Coverage unknown",
 };
 const fields = ["latitude", "longitude", "plannedAt", "altitudeFtAgl"];
+const pinHeadings = {
+  restriction_applies: "Restricted",
+  no_restriction_found: "Sample check complete",
+  unknown: "Coverage unknown",
+};
 const viewCenter = [400, 300];
 const airportCoordinates = [-97.6699, 30.1945];
 let geoCenter;
@@ -19,6 +27,32 @@ let dataset;
 let request;
 let hasChecked = false;
 let pointerStart;
+
+function setSheetCollapsed(collapsed) {
+  flightPanel.classList.toggle("collapsed", collapsed);
+  sheetToggle.setAttribute("aria-expanded", String(!collapsed));
+  sheetToggle.setAttribute("aria-label", (collapsed ? "Expand" : "Collapse") + " flight check panel");
+}
+
+function showPanel(view) {
+  flightPanel.dataset.view = view;
+  setSheetCollapsed(false);
+}
+
+function showFlightForm() {
+  flightForm.hidden = false;
+  get("flight-summary").hidden = true;
+  showPanel("form");
+}
+
+function summarizeFlight(plannedAt, altitudeFtAgl) {
+  const time = plannedAt.replace("T", " ").replace(/:00(?:\.000)?Z$/, " UTC").replace(/Z$/, " UTC");
+  get("flight-summary-details").textContent = time + " · " + altitudeFtAgl + " ft AGL";
+  get("flight-summary").hidden = false;
+  flightForm.hidden = true;
+  showPanel("result");
+  get("flight-panel-body").scrollTop = 0;
+}
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -112,7 +146,9 @@ function renderMap(data) {
     .sort((left, right) => left.maxAltitudeFtAgl - right.maxAltitudeFtAgl);
   staticRules.forEach((rule, index) => {
     const style = index % 2 === 0 ? "static-a" : "static-b";
-    layers.append(svgPath(rule.geometry, style));
+    const path = svgPath(rule.geometry, style);
+    path.id = "layer-" + rule.id;
+    layers.append(path);
     addLegendItem(rule.maxAltitudeFtAgl + " ft AGL", style);
   });
   for (const rule of data.restrictions.filter(isTimed)) {
@@ -151,9 +187,12 @@ async function loadMap() {
 function showStatus(state, heading, reason) {
   const status = element("div", "", "result-status");
   status.dataset.state = state;
-  status.append(element("h3", heading));
+  const title = element("h3", heading);
+  title.tabIndex = -1;
+  status.append(title);
   if (reason) status.append(element("p", reason));
   result.replaceChildren(status);
+  return title;
 }
 
 function addResultList(title, values) {
@@ -165,19 +204,27 @@ function addResultList(title, values) {
   result.append(section);
 }
 
-function showResponse(data) {
+function showResponse(data, plannedAt, altitudeFtAgl) {
   if (!Object.hasOwn(headings, data?.status) || typeof data.reason !== "string"
     || !Array.isArray(data.matchedRestrictionIds) || !data.matchedRestrictionIds.every((id) => typeof id === "string")
     || !Array.isArray(data.sources) || !data.sources.every((source) => typeof source?.name === "string")) {
     throw new Error("Unexpected flight check response");
   }
-  showStatus(data.status, headings[data.status], data.reason);
+  const title = showStatus(data.status, headings[data.status], data.reason);
+  addResultList("Sources", data.sources.map(({ name }) => name));
+  if (!data.sources.length) result.append(element("p", "No sources checked.", "source-empty"));
   addResultList("Applicable sample rules", data.matchedRestrictionIds.map((id) => {
     const rule = dataset?.restrictions.find((item) => item.id === id);
     return rule ? rule.description : id;
   }));
-  addResultList("Sources", data.sources.map(({ name }) => name));
-  if (!data.sources.length) result.append(element("p", "No sources checked.", "result-list muted"));
+  result.append(element("p", "Map information only. This is not FAA authorization.", "result-note"));
+  for (const id of data.matchedRestrictionIds) get("layer-" + id)?.classList.add("applies");
+  const pinStatus = get("pin-status");
+  pinStatus.textContent = pinHeadings[data.status];
+  pinStatus.removeAttribute("hidden");
+  summarizeFlight(plannedAt, altitudeFtAgl);
+  title.focus({ preventScroll: true });
+  title.parentElement.scrollIntoView({ block: "nearest" });
 }
 
 function clearError(field) {
@@ -186,6 +233,7 @@ function clearError(field) {
 }
 
 function showValidation(errors, message, focus) {
+  showFlightForm();
   showStatus("validation", "Check the highlighted fields.", message);
   const invalidFields = fields.filter((field) => errors[field]);
   for (const field of invalidFields) {
@@ -199,11 +247,17 @@ function showValidation(errors, message, focus) {
   if (target) get(target).focus();
 }
 
+function clearMapResult() {
+  get("pin-status").setAttribute("hidden", "");
+  for (const layer of map.querySelectorAll(".applies")) layer.classList.remove("applies");
+}
+
 function selectionEdited() {
   request?.abort();
   request = undefined;
   check.disabled = false;
   check.textContent = "Check flight";
+  clearMapResult();
   if (hasChecked) result.replaceChildren(element("p", "Flight details changed. Run a new check.", "muted"));
 }
 
@@ -217,6 +271,7 @@ function setPin(latitude, longitude) {
   const coordinate = (number, positive, negative) => Math.abs(number).toFixed(5) + "° " + (number < 0 ? negative : positive);
   get("selection").textContent = coordinate(latitude, "N", "S") + ", " + coordinate(longitude, "E", "W");
   if (dataset) positionMarker("pin", [longitude, latitude]);
+  showFlightForm();
   selectionEdited();
   if (!hasChecked) result.replaceChildren(element("p", "Ready to check.", "muted"));
 }
@@ -257,6 +312,19 @@ map.addEventListener("click", (event) => {
 });
 
 get("set-pin").addEventListener("click", setPinFromFields);
+get("edit-flight").addEventListener("click", () => {
+  showFlightForm();
+  get("plannedAt").focus();
+});
+sheetToggle.addEventListener("click", () => setSheetCollapsed(sheetToggle.getAttribute("aria-expanded") === "true"));
+layersToggle.addEventListener("click", () => {
+  const open = layersToggle.getAttribute("aria-expanded") !== "true";
+  layersToggle.setAttribute("aria-expanded", String(open));
+  get("map-key").classList.toggle("is-open", open);
+});
+get("coordinate-controls").addEventListener("toggle", (event) => {
+  if (event.currentTarget.open && flightPanel.dataset.view === "peek") showFlightForm();
+});
 for (const field of ["latitude", "longitude"]) {
   get(field).addEventListener("input", () => clearError(field));
   get(field).addEventListener("keydown", (event) => {
@@ -296,6 +364,7 @@ flightForm.addEventListener("submit", async (event) => {
   request = controller;
   check.disabled = true;
   check.textContent = "Checking flight…";
+  clearMapResult();
   showStatus("loading", "Checking flight…");
   try {
     const response = await fetch("/api/flight-check", {
@@ -311,10 +380,16 @@ flightForm.addEventListener("submit", async (event) => {
       showValidation(body.error.fields, body.error.message);
     } else {
       if (!response.ok) throw new Error("Flight check failed");
-      showResponse(body);
+      showResponse(body, plannedAt, altitudeFtAgl);
     }
   } catch {
-    if (request === controller) showStatus("error", "Could not check flight", "Try again.");
+    if (request === controller) {
+      showStatus("error", "Could not check flight", "Try again.");
+      const retry = element("button", "Try again", "secondary");
+      retry.type = "button";
+      retry.addEventListener("click", () => flightForm.requestSubmit());
+      result.append(retry);
+    }
   } finally {
     if (request === controller) {
       request = undefined;
