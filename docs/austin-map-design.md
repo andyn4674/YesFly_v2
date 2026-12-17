@@ -203,7 +203,7 @@ The [flight map implementation task](../tasks/flight-map-design-implementation.m
 ### Interactive basemap
 
 - Use MapLibre GL JS and OpenFreeMap Liberty. Draw the normalized GeoJSON below the basemap's first symbol layer, with the timed hatch above the static limits.
-- Fit the initial view and Reset to Austin to the demo coverage. Support mouse and touch panning and zoom, plus zoom buttons and a nautical scale.
+- Fit the initial view and Reset to Austin to the demo coverage. Support mouse and touch panning, scroll and pinch zoom, zoom buttons, and a nautical scale. Clicks and taps place the pin.
 - Use one draggable pin, with coordinate entry as the keyboard alternative. Panning, zooming, or resetting the camera preserves the pin and result. Setting or dragging the pin updates the flight and invalidates the previous result.
 - Keep map attribution above the mobile sheet and identify the overlays as synthetic. If the style, tiles, or renderer fail, show “Basemap unavailable” and keep the grid, local layers, and lookup available.
 
