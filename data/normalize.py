@@ -60,7 +60,8 @@ def normalize(raw):
     groups = defaultdict(list)
     for record in raw["restrictions"]:
         rule = {key: value for key, value in record.items() if key not in RECORD_FIELDS}
-        signature = json.dumps(rule, sort_keys=True)
+        altitude_limit = rule.pop("maxAltitudeFtAgl")
+        signature = (altitude_limit, json.dumps(rule, sort_keys=True))
         groups[signature].append((record, polygon_geometry(record)))
 
     restrictions = [

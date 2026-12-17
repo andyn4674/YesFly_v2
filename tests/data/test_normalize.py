@@ -47,6 +47,10 @@ class DemoDataTests(unittest.TestCase):
         self.raw["restrictions"].reverse()
         self.assertEqual(json.loads(json.dumps(normalize(self.raw))), self.demo)
 
+    def test_equal_integer_and_decimal_altitude_limits_merge(self):
+        self.raw["restrictions"][1]["maxAltitudeFtAgl"] = 100.0
+        self.assertEqual(json.loads(json.dumps(normalize(self.raw))), self.demo)
+
     def test_equivalent_overlap_merges_but_disconnected_piece_stays_separate(self):
         west, west_b, *_ = self.raw["restrictions"]
         west_b["geometry"] = mapping(box(-97.7, 30.165, -97.67, 30.225))

@@ -39,6 +39,8 @@ Use `docker compose -p yesfly-aus-data run --rm --build app python -m unittest d
 
 ## Coder handoff
 
+Implementation SHA `4452d7dc3a12013eb4426daa6bb443b478c9f0b2`.
+
 The raw coverage and four restriction pieces are in [the synthetic input](../data/raw/austin-demo.json). `python -m data.normalize` regenerates [the API and map dataset](../data/generated/austin-demo.json). The west pieces merge into `sample-zone-100` and preserve both west sources. The neighboring 200 ft rule and overlapping timed 50 ft rule retain their own geometries and sources.
 
 | Named point | Latitude | Longitude | Expected at 150 ft AGL and Jan 15, 2027, 18:00 UTC |
@@ -53,3 +55,15 @@ The [shared cases](../fixtures/contract/lookup-cases.json) also cover shared edg
 - `docker compose -p yesfly-aus-data run --rm --build app python -m data.normalize` generated the committed dataset.
 - `docker compose -p yesfly-aus-data run --rm --build app python -m unittest discover -s tests/data` passed four tests.
 - `git diff --cached --check` passed.
+
+## Reviewer handoff
+
+- `4452d7dc3a12013eb4426daa6bb443b478c9f0b2` — **Changes requested**.
+- The data fixtures meet the named lookup cases and retain provenance. `git diff --check 2fd556349ae1bf694163ff7e28a0a34c1a4055b3 HEAD` passed. `docker compose -p yesfly-aus-data-review run --rm --build app python -m unittest discover -s tests/data` passed all four tests.
+- `data/normalize.py:63` groups rules by serialized JSON, which distinguishes equal numeric altitudes such as `100` and `100.0`. In the raw fixture change the second west record's `maxAltitudeFtAgl` to `100.0` and call `normalize`. The output contains four records, including `sample-zone-100` and `sample-zone-100-b` with their sources split. Both are supported representations of the same altitude and the expected output is three records with both west sources on `sample-zone-100`. Compare rule fields by value and cover the equivalent numeric representations in the tests.
+
+## Coder follow-up
+
+The equivalence key now compares the altitude limit as a number. A regression check verifies that the two west cells still merge and preserve both sources when one uses `100` and the other uses `100.0`.
+
+`docker compose -p yesfly-aus-data run --rm --build app python -m unittest discover -s tests/data` passed all five tests. The fixture regeneration check confirmed the committed dataset is reproducible. `git diff --cached --check` passed.
