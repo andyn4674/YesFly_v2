@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Austin–Bergstrom Flight Map | YesFly</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/map.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <span class="brand"><span class="brand-mark" aria-hidden="true">↗</span>YesFly</span>
+      <span class="section-name">Flight map</span>
+    </div>
+  </header>
+  <main class="workspace">
+    <section class="map-panel card" aria-labelledby="map-title">
+      <header class="map-heading">
+        <div>
+          <h1 id="map-title">Austin–Bergstrom</h1>
+          <p id="map-help">Select a point on the map to place or move your pin.</p>
+        </div>
+        <span class="badge">Demo data</span>
+      </header>
+      <div class="map-stage">
+        <svg id="map" viewBox="0 0 800 600" role="img" aria-label="Austin–Bergstrom synthetic coverage and restriction map" aria-describedby="map-help">
+          <defs>
+            <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+              <path d="M40 0H0V40" fill="none" stroke="#bccdd2" stroke-width="1"/>
+            </pattern>
+            <pattern id="timed-pattern" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+              <path d="M0 0V9" stroke="#984b10" stroke-width="3" stroke-opacity=".6"/>
+            </pattern>
+          </defs>
+          <rect width="800" height="600" fill="#e5eef0"/>
+          <rect width="800" height="600" fill="url(#grid)"/>
+          <g id="layers"></g>
+          <g id="airport" hidden>
+            <circle r="4.5"/>
+            <text x="11" y="5">AUS</text>
+          </g>
+          <g id="pin" hidden>
+            <path d="M0 0C-4-8-14-17-14-27a14 14 0 1 1 28 0C14-17 4-8 0 0Z"/>
+            <circle cy="-27" r="4"/>
+          </g>
+          <text x="754" y="43" class="north-mark" text-anchor="middle">N ↑</text>
+        </svg>
+        <div id="layer-status" class="layer-status" role="status">Loading demo map layers…</div>
+      </div>
+      <div class="map-key">
+        <h2>Map legend</h2>
+        <ul id="legend"></ul>
+        <div id="timed-legend"></div>
+      </div>
+    </section>
+    <aside class="side">
+      <section class="flight card" aria-labelledby="flight-title">
+        <h2 id="flight-title">Flight check</h2>
+        <p class="muted intro">Synthetic flight check for demonstration only.</p>
+        <form id="flight-form" novalidate>
+          <div class="location">
+            <span class="field-label">Selected location</span>
+            <output id="selection" aria-live="polite">No pin selected</output>
+            <p class="field-error" id="location-error"></p>
+            <details id="coordinate-controls">
+              <summary>Enter coordinates</summary>
+              <div class="coordinate-fields">
+                <div>
+                  <label for="latitude">Latitude</label>
+                  <input id="latitude" type="number" step="any" min="-90" max="90" aria-describedby="location-error latitude-error">
+                  <p class="field-error" id="latitude-error"></p>
+                </div>
+                <div>
+                  <label for="longitude">Longitude</label>
+                  <input id="longitude" type="number" step="any" min="-180" max="180" aria-describedby="longitude-error">
+                  <p class="field-error" id="longitude-error"></p>
+                </div>
+              </div>
+              <button class="secondary" id="set-pin" type="button">Set pin</button>
+            </details>
+          </div>
+          <div>
+            <label for="plannedAt">Planned flight time <span class="muted">(UTC)</span></label>
+            <input id="plannedAt" type="datetime-local" step="1" value="2027-01-15T18:00" required aria-describedby="plannedAt-error">
+            <p class="field-error" id="plannedAt-error"></p>
+          </div>
+          <div>
+            <label for="altitudeFtAgl">Altitude <span class="muted">(ft AGL)</span></label>
+            <input id="altitudeFtAgl" type="number" step="any" min="0" value="150" required aria-describedby="altitudeFtAgl-error">
+            <p class="field-error" id="altitudeFtAgl-error"></p>
+          </div>
+          <button id="check" class="primary" type="submit">Check flight</button>
+        </form>
+      </section>
+      <section class="result card" aria-labelledby="result-title">
+        <header class="result-heading">
+          <h2 id="result-title">Result</h2>
+          <span class="badge">Demo data</span>
+        </header>
+        <div id="result-content" aria-live="polite" aria-atomic="true"><p class="muted">Place a pin to start.</p></div>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>
