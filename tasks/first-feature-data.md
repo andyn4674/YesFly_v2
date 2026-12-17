@@ -2,8 +2,11 @@
 
 - **Status:** Backlog
 - **Role:** Coder — Data
-- **Proposed branch:** `feature/aus-demo-data`
-- **Proposed worktree:** `../drone-data`
+- **Owner:** Austin data coder (`data`)
+- **Branch:** `feature/aus-demo-data`
+- **Worktree:** `.worktrees/aus-data` beneath the project root
+- **Owned paths:** `data/`, `tests/data/`, this task log
+- **Compose project and port:** `yesfly-aus-data`, `8081`
 - **Spec:** `docs/first-feature.md`
 - **Owned scope:** Synthetic source fixtures, normalization, polygon merging, and data checks.
 - **Dependencies:** Shared schema, contract fixtures, and Compose baseline.
@@ -30,3 +33,5 @@ Produce normalized GeoJSON for the Austin–Bergstrom demo. Provide a coverage g
 ## Verification and handoff
 
 Run the documented data checks in your worktree. Record the normalized output paths, example points, commands, results, and implementation commit SHA. Mark the task `Ready for review`.
+
+Use `docker compose -p yesfly-aus-data run --rm --build app python -m unittest discover -s tests/data`. Use the stable IDs, source IDs and named coordinates in the shared fixtures. The data task owns raw sample cells and reproducible normalization to `data/generated/austin-demo.json`.

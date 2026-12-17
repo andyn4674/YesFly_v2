@@ -1,0 +1,295 @@
+[
+  {
+    "id": "west-limit-150",
+    "request": {
+      "latitude": 30.18,
+      "longitude": -97.69,
+      "plannedAt": "2027-01-15T18:00:00Z",
+      "altitudeFtAgl": 150
+    },
+    "httpStatus": 200,
+    "response": {
+      "status": "restriction_applies",
+      "reason": "Synthetic 100 ft AGL limit.",
+      "matchedRestrictionIds": [
+        "sample-zone-100"
+      ],
+      "sources": [
+        {
+          "id": "sample-airspace-west-a",
+          "name": "Synthetic west sample cell A"
+        },
+        {
+          "id": "sample-airspace-west-b",
+          "name": "Synthetic west sample cell B"
+        }
+      ]
+    }
+  },
+  {
+    "id": "east-limit-150",
+    "request": {
+      "latitude": 30.18,
+      "longitude": -97.65,
+      "plannedAt": "2027-01-15T18:00:00Z",
+      "altitudeFtAgl": 150
+    },
+    "httpStatus": 200,
+    "response": {
+      "status": "no_restriction_found",
+      "reason": "No sample restriction applies to the selected flight.",
+      "matchedRestrictionIds": [],
+      "sources": [
+        {
+          "id": "sample-airspace",
+          "name": "Synthetic sample airspace dataset"
+        }
+      ]
+    }
+  },
+  {
+    "id": "shared-edge-150",
+    "request": {
+      "latitude": 30.18,
+      "longitude": -97.67,
+      "plannedAt": "2027-01-15T18:00:00Z",
+      "altitudeFtAgl": 150
+    },
+    "httpStatus": 200,
+    "response": {
+      "status": "restriction_applies",
+      "reason": "Synthetic 100 ft AGL limit.",
+      "matchedRestrictionIds": [
+        "sample-zone-100"
+      ],
+      "sources": [
+        {
+          "id": "sample-airspace-west-a",
+          "name": "Synthetic west sample cell A"
+        },
+        {
+          "id": "sample-airspace-west-b",
+          "name": "Synthetic west sample cell B"
+        }
+      ]
+    }
+  },
+  {
+    "id": "shared-edge-250",
+    "request": {
+      "latitude": 30.18,
+      "longitude": -97.67,
+      "plannedAt": "2027-01-15T18:00:00Z",
+      "altitudeFtAgl": 250
+    },
+    "httpStatus": 200,
+    "response": {
+      "status": "restriction_applies",
+      "reason": "Synthetic 100 ft AGL limit. Synthetic 200 ft AGL limit.",
+      "matchedRestrictionIds": [
+        "sample-zone-100",
+        "sample-zone-200"
+      ],
+      "sources": [
+        {
+          "id": "sample-airspace-east",
+          "name": "Synthetic east sample cell"
+        },
+        {
+          "id": "sample-airspace-west-a",
+          "name": "Synthetic west sample cell A"
+        },
+        {
+          "id": "sample-airspace-west-b",
+          "name": "Synthetic west sample cell B"
+        }
+      ]
+    }
+  },
+  {
+    "id": "at-altitude-limit",
+    "request": {
+      "latitude": 30.18,
+      "longitude": -97.69,
+      "plannedAt": "2027-01-15T18:00:00Z",
+      "altitudeFtAgl": 100
+    },
+    "httpStatus": 200,
+    "response": {
+      "status": "no_restriction_found",
+      "reason": "No sample restriction applies to the selected flight.",
+      "matchedRestrictionIds": [],
+      "sources": [
+        {
+          "id": "sample-airspace",
+          "name": "Synthetic sample airspace dataset"
+        }
+      ]
+    }
+  },
+  {
+    "id": "coverage-edge",
+    "request": {
+      "latitude": 30.18,
+      "longitude": -97.73,
+      "plannedAt": "2027-01-15T18:00:00Z",
+      "altitudeFtAgl": 150
+    },
+    "httpStatus": 200,
+    "response": {
+      "status": "no_restriction_found",
+      "reason": "No sample restriction applies to the selected flight.",
+      "matchedRestrictionIds": [],
+      "sources": [
+        {
+          "id": "sample-airspace",
+          "name": "Synthetic sample airspace dataset"
+        }
+      ]
+    }
+  },
+  {
+    "id": "timed-before-start",
+    "request": {
+      "latitude": 30.2,
+      "longitude": -97.66,
+      "plannedAt": "2027-01-15T17:59:59Z",
+      "altitudeFtAgl": 150
+    },
+    "httpStatus": 200,
+    "response": {
+      "status": "no_restriction_found",
+      "reason": "No sample restriction applies to the selected flight.",
+      "matchedRestrictionIds": [],
+      "sources": [
+        {
+          "id": "sample-airspace",
+          "name": "Synthetic sample airspace dataset"
+        }
+      ]
+    }
+  },
+  {
+    "id": "timed-start",
+    "request": {
+      "latitude": 30.2,
+      "longitude": -97.66,
+      "plannedAt": "2027-01-15T18:00:00Z",
+      "altitudeFtAgl": 150
+    },
+    "httpStatus": 200,
+    "response": {
+      "status": "restriction_applies",
+      "reason": "Synthetic timed 50 ft AGL limit.",
+      "matchedRestrictionIds": [
+        "sample-zone-timed"
+      ],
+      "sources": [
+        {
+          "id": "sample-timed",
+          "name": "Synthetic timed sample dataset"
+        }
+      ]
+    }
+  },
+  {
+    "id": "timed-end",
+    "request": {
+      "latitude": 30.2,
+      "longitude": -97.66,
+      "plannedAt": "2027-01-15T20:00:00Z",
+      "altitudeFtAgl": 150
+    },
+    "httpStatus": 200,
+    "response": {
+      "status": "no_restriction_found",
+      "reason": "No sample restriction applies to the selected flight.",
+      "matchedRestrictionIds": [],
+      "sources": [
+        {
+          "id": "sample-airspace",
+          "name": "Synthetic sample airspace dataset"
+        }
+      ]
+    }
+  },
+  {
+    "id": "overlap",
+    "request": {
+      "latitude": 30.2,
+      "longitude": -97.68,
+      "plannedAt": "2027-01-15T18:00:00Z",
+      "altitudeFtAgl": 150
+    },
+    "httpStatus": 200,
+    "response": {
+      "status": "restriction_applies",
+      "reason": "Synthetic 100 ft AGL limit. Synthetic timed 50 ft AGL limit.",
+      "matchedRestrictionIds": [
+        "sample-zone-100",
+        "sample-zone-timed"
+      ],
+      "sources": [
+        {
+          "id": "sample-airspace-west-a",
+          "name": "Synthetic west sample cell A"
+        },
+        {
+          "id": "sample-airspace-west-b",
+          "name": "Synthetic west sample cell B"
+        },
+        {
+          "id": "sample-timed",
+          "name": "Synthetic timed sample dataset"
+        }
+      ]
+    }
+  },
+  {
+    "id": "outside-coverage",
+    "request": {
+      "latitude": 30.18,
+      "longitude": -97.6,
+      "plannedAt": "2027-01-15T18:00:00Z",
+      "altitudeFtAgl": 150
+    },
+    "httpStatus": 200,
+    "response": {
+      "status": "unknown",
+      "reason": "The selected point is outside the synthetic coverage area.",
+      "matchedRestrictionIds": [],
+      "sources": []
+    }
+  },
+  {
+    "id": "invalid-fields",
+    "request": {
+      "latitude": 30.18,
+      "longitude": -97.69,
+      "plannedAt": "2027-01-15T18:00:00Z",
+      "altitudeFtAgl": -1
+    },
+    "httpStatus": 400,
+    "response": {
+      "error": {
+        "code": "invalid_request",
+        "message": "Check the highlighted fields.",
+        "fields": {
+          "altitudeFtAgl": "Enter an altitude of zero or more feet AGL."
+        }
+      }
+    }
+  },
+  {
+    "id": "invalid-body",
+    "request": null,
+    "httpStatus": 400,
+    "response": {
+      "error": {
+        "code": "invalid_request",
+        "message": "Send a JSON object.",
+        "fields": {}
+      }
+    }
+  }
+]

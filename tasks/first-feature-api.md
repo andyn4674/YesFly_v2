@@ -2,8 +2,11 @@
 
 - **Status:** Backlog
 - **Role:** Coder — API
-- **Proposed branch:** `feature/aus-demo-api`
-- **Proposed worktree:** `../drone-api`
+- **Owner:** Austin API coder (`api`)
+- **Branch:** `feature/aus-demo-api`
+- **Worktree:** `.worktrees/aus-api` beneath the project root
+- **Owned paths:** `yesfly/`, `tests/api/`, this task log
+- **Compose project and port:** `yesfly-aus-api`, `8082`
 - **Spec:** `docs/first-feature.md`
 - **Owned scope:** Flight-check endpoint, request validation, lookup logic, and API checks.
 - **Dependencies:** Shared contract fixtures and Compose baseline for implementation. Normalized demo data and named example points for integrated verification.
@@ -30,3 +33,5 @@ Implement `POST /api/flight-check` using the normalized demo coverage and restri
 ## Verification and handoff
 
 Run the documented API checks with Docker Compose. Record the commands, results, and implementation commit SHA. Include a working example request and response in the handoff to the orchestrator for the frontend coder. Follow the review readiness criteria in `AGENTS.md` and the coder role.
+
+Use `docker compose -p yesfly-aus-api run --rm --build app python -m unittest discover -s tests/api`. Set `YESFLY_DATA_PATH=fixtures/contract/austin-sample.json` for standalone service checks and `YESFLY_PORT=8082` for its host port. The app runs as `python -m yesfly.server` and listens on container port 8080. Serve files only from `web/` and the contracted dataset endpoint.
