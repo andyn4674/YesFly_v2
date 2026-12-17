@@ -1,0 +1,32 @@
+# Task: Build the Austin–Bergstrom Demo Data
+
+- **Status:** Backlog
+- **Role:** Coder — Data
+- **Proposed branch:** `feature/aus-demo-data`
+- **Proposed worktree:** `../drone-data`
+- **Spec:** `docs/first-feature.md`
+- **Owned scope:** Synthetic source fixtures, normalization, polygon merging, and data checks.
+- **Dependencies:** Shared schema, contract fixtures, and Compose baseline.
+
+## Objective
+
+Produce normalized GeoJSON for the Austin–Bergstrom demo. Provide a coverage geometry and a restriction layer that the lookup API and map can use.
+
+## Work
+
+1. Create a synthetic coverage area and restriction polygons using GeoJSON coordinates in `[longitude, latitude]` order. Keep coverage geometry separate from restriction geometry.
+2. Create two adjacent polygons with the same 100 ft AGL rule and a neighboring polygon with a 200 ft AGL rule. Give the two equivalent pieces distinct source references so the merge can demonstrate provenance preservation.
+3. Add a synthetic timed restriction with a 50 ft AGL limit. Have it overlap both the 100 ft and 200 ft areas and run from `2027-01-15T18:00:00Z` to `2027-01-15T20:00:00Z`.
+4. Normalize records using the feature spec. Merge adjacent or overlapping pieces only when their rules are equivalent. Preserve source references from each piece and assign a stable ID to the merged record.
+5. Publish named example points for the 100 ft area, the 200 ft area outside the timed footprint, the 200 ft area inside the timed footprint, and a point outside coverage. Include coordinates and expected results in the handoff to the orchestrator for the API and frontend coders.
+
+## Acceptance criteria
+
+- The two equivalent 100 ft pieces produce one merged rule record with both source references.
+- The 200 ft polygon retains its boundary. The timed polygon remains a separate, overlapping rule.
+- Coverage and restriction outputs have valid geometry, stable IDs, and source names that identify the data as synthetic.
+- The example points can be used to reproduce the same lookup results across the API and UI checks.
+
+## Verification and handoff
+
+Run the documented data checks in your worktree. Record the normalized output paths, example points, commands, results, and implementation commit SHA. Mark the task `Ready for review`.

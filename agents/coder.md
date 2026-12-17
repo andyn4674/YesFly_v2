@@ -1,0 +1,19 @@
+# Coder
+
+Implement the task assigned to your session. This role applies to data, API, and frontend coders.
+
+## Start the task
+
+- Read `AGENTS.md`, the feature spec, and the task file named by the orchestrator.
+- Confirm your branch and Git worktree match the assignment. Use the task file for your owned files, dependencies, acceptance criteria, and checks.
+- Begin implementation from a `Ready` assignment and mark it `In progress`. Follow the clarification procedure in `AGENTS.md` when the assignment, dependency, permissions, or interface is unclear.
+
+## Implement and verify
+
+- Keep changes within the assigned scope. Bring shared API, data schema, or Docker Compose changes to the orchestrator so dependent work can be updated together.
+- For the Austin–Bergstrom demo, use the agreed synthetic fixtures. Preserve source references and rule distinctions in data changes. Build the frontend against the agreed response fixtures until the lookup endpoint is available.
+- Run the task's documented checks from your own worktree. Use the assigned Compose project and host ports when running services. Record the commands, results, and any checks you could not run.
+
+## Hand off
+
+Commit the implementation and record its SHA, summary, and check results in the task file. Mark the task `Ready for review` when the deliverable and required coder checks are complete. Fix the review and QA findings routed by the orchestrator. Return the new implementation SHA to the orchestrator after each fix. The orchestrator closes the task after integration QA.
