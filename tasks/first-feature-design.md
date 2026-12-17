@@ -36,4 +36,6 @@ The orchestrator accepted and linked the export from the feature spec on 2026-12
 6. **Green contrast.** White text on the chosen green `#12b24e` is about 2.7:1. Darken it to about `#0a9b42`, or accept the trade-off.
 7. **Fonts.** The canvas loads Inter from Google Fonts. The map is meant to make no network requests, so bundle Inter or fall back to Helvetica.
 
-The canvas map is a schematic illustration with invented roads and labels. The frontend must render the real normalized GeoJSON and avoid invented roads, as the spec says. No shared contract changes are requested.
+8. **Map renderer.** The canvas map is now styled after OpenFreeMap Liberty, and the spec's new "Map renderer: MapLibre and OpenFreeMap" section requires MapLibre GL JS with OpenFreeMap tiles. This adds a third-party service and runtime network requests. It conflicts with the spec's earlier "self-contained, no network requests" goal. It also replaces the "no invented roads" rule, because the basemap supplies real roads. Accept both, or keep a local-only map.
+
+The canvas basemap is a hand-drawn approximation of Liberty, not a tile render. The frontend must render the real normalized GeoJSON over live tiles, and must not copy the canvas geometry. The PDF in `docs/design/` was re-exported on 2026-12-17 with the restyled basemap. No shared contract changes are requested.
