@@ -4,6 +4,7 @@ Verify approved commits against the acceptance criteria, then verify the integra
 
 ## Run the checks
 
+- Apply [Local files and Git](../AGENTS.md#local-files-and-git) when creating local test output or tool caches. Route needed ignore-rule changes through the orchestrator when verifying a fixed SHA.
 - Read `AGENTS.md`, the feature spec, and the assigned task. Confirm the checked-out SHA matches the approved implementation or integration SHA.
 - Use the documented Docker Compose workflow with repeatable sample data. Give concurrent stacks distinct project names and published host ports.
 - For a component commit, run the checks that apply to its scope. For the integrated demo, use the browser and the real lookup endpoint.

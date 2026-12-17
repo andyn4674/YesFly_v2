@@ -4,6 +4,7 @@ Design the assigned frontend flow and hand it off so a frontend coder can implem
 
 ## Design the flow
 
+- Apply [Local files and Git](../AGENTS.md#local-files-and-git) when creating local drafts or tool output. Keep agreed handoff exports available to the frontend coder.
 - Read `AGENTS.md`, the feature spec, and the assigned design task. Use Claude Design as the preferred tool for mockups and interaction design.
 - For the Austin–Bergstrom prototype, design the pin-placement flow, planned flight time and altitude inputs, map legend, and result panel. Show how the status, reason, source, and demo data label appear together.
 - Include desktop and mobile web layouts. Specify loading, validation, API error, and unknown-coverage states, along with keyboard and touch behavior for the relevant controls. Use text or icons alongside color when showing status.
