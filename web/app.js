@@ -1,5 +1,9 @@
+import { createBasemap, isActive, isTimed } from "./basemap.js";
+
 const get = (id) => document.getElementById(id);
 const map = get("map");
+const basemapContainer = get("basemap");
+const mapPanel = map.closest(".map-panel");
 const flightForm = get("flight-form");
 const result = get("result-content");
 const check = get("check");
@@ -27,6 +31,12 @@ let dataset;
 let request;
 let hasChecked = false;
 let pointerStart;
+let basemap;
+let mapResult;
+
+new ResizeObserver(() => {
+  mapPanel.style.setProperty("--sheet-height", flightPanel.getBoundingClientRect().height + "px");
+}).observe(flightPanel);
 
 function setSheetCollapsed(collapsed) {
   flightPanel.classList.toggle("collapsed", collapsed);
@@ -99,17 +109,13 @@ function plannedInstant() {
   return /^\d{4}-/.test(instant) ? instant : null;
 }
 
-function isTimed(rule) {
-  return rule.startsAt !== null || rule.endsAt !== null;
-}
-
 function updateTimedLayers() {
   const instant = plannedInstant();
+  basemap?.setTime(instant);
   const legend = get("timed-legend");
   legend.replaceChildren();
   for (const rule of dataset?.restrictions.filter(isTimed) ?? []) {
-    const active = instant && (!rule.startsAt || Date.parse(instant) >= Date.parse(rule.startsAt))
-      && (!rule.endsAt || Date.parse(instant) < Date.parse(rule.endsAt));
+    const active = isActive(rule, instant);
     get("layer-" + rule.id).classList.toggle("inactive", Boolean(instant && !active));
     const formatDate = (time) => time?.replace("T", " ").replace(/:00Z$/, " UTC").replace(/Z$/, " UTC");
     const from = formatDate(rule.startsAt) ?? "Open start";
@@ -161,16 +167,43 @@ function renderMap(data) {
   updateTimedLayers();
   positionMarker("airport", airportCoordinates);
   if (selected) positionMarker("pin", [selected.longitude, selected.latitude]);
+  return [[Math.min(...longitude), Math.min(...latitude)], [Math.max(...longitude), Math.max(...latitude)]];
+}
+
+function basemapUnavailable() {
+  basemap = undefined;
+  mapPanel.classList.remove("has-basemap");
+  basemapContainer.setAttribute("aria-hidden", "true");
+  map.hidden = false;
+  get("basemap-note").hidden = true;
+  get("map-camera").hidden = true;
+  get("basemap-status").hidden = false;
+  get("map-help").textContent = "Select a point on the map to place or move your pin.";
+}
+
+function showBasemap(controller) {
+  basemap = controller;
+  mapPanel.classList.add("has-basemap");
+  basemapContainer.setAttribute("aria-hidden", "false");
+  map.hidden = true;
+  get("basemap-note").hidden = false;
+  get("map-camera").hidden = false;
+  get("basemap-status").hidden = true;
+  get("map-help").textContent = "Pan or zoom the map. Select a point to place a pin, or drag it to move it.";
+  if (selected) basemap.setPin(selected.latitude, selected.longitude);
+  basemap.setTime(plannedInstant());
+  if (mapResult) basemap.setResult(mapResult.matchedRestrictionIds, pinHeadings[mapResult.status]);
 }
 
 async function loadMap() {
   const status = get("layer-status");
   status.hidden = false;
   status.textContent = "Loading demo map layers…";
+  let bounds;
   try {
     const response = await fetch("/demo-data.json");
     if (!response.ok) throw new Error("Demo layers request failed");
-    renderMap(await response.json());
+    bounds = renderMap(await response.json());
     status.hidden = true;
   } catch {
     dataset = undefined;
@@ -181,6 +214,16 @@ async function loadMap() {
     retry.type = "button";
     retry.addEventListener("click", loadMap);
     status.replaceChildren(document.createTextNode("Could not load demo map layers"), retry);
+    return;
+  }
+  try {
+    createBasemap(basemapContainer, dataset, bounds, {
+      onPick: setPin,
+      onReady: showBasemap,
+      onUnavailable: basemapUnavailable,
+    });
+  } catch {
+    basemapUnavailable();
   }
 }
 
@@ -222,6 +265,8 @@ function showResponse(data, plannedAt, altitudeFtAgl) {
   const pinStatus = get("pin-status");
   pinStatus.textContent = pinHeadings[data.status];
   pinStatus.removeAttribute("hidden");
+  mapResult = data;
+  basemap?.setResult(data.matchedRestrictionIds, pinHeadings[data.status]);
   summarizeFlight(plannedAt, altitudeFtAgl);
   title.focus({ preventScroll: true });
   title.parentElement.scrollIntoView({ block: "nearest" });
@@ -248,6 +293,8 @@ function showValidation(errors, message, focus) {
 }
 
 function clearMapResult() {
+  mapResult = undefined;
+  basemap?.setResult();
   get("pin-status").setAttribute("hidden", "");
   for (const layer of map.querySelectorAll(".applies")) layer.classList.remove("applies");
 }
@@ -271,6 +318,7 @@ function setPin(latitude, longitude) {
   const coordinate = (number, positive, negative) => Math.abs(number).toFixed(5) + "° " + (number < 0 ? negative : positive);
   get("selection").textContent = coordinate(latitude, "N", "S") + ", " + coordinate(longitude, "E", "W");
   if (dataset) positionMarker("pin", [longitude, latitude]);
+  basemap?.setPin(latitude, longitude);
   showFlightForm();
   selectionEdited();
   if (!hasChecked) result.replaceChildren(element("p", "Ready to check.", "muted"));
@@ -312,6 +360,9 @@ map.addEventListener("click", (event) => {
 });
 
 get("set-pin").addEventListener("click", setPinFromFields);
+get("zoom-in").addEventListener("click", () => basemap?.zoomBy(1));
+get("zoom-out").addEventListener("click", () => basemap?.zoomBy(-1));
+get("reset-map").addEventListener("click", () => basemap?.reset());
 get("edit-flight").addEventListener("click", () => {
   showFlightForm();
   get("plannedAt").focus();

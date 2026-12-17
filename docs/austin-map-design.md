@@ -1,6 +1,6 @@
 # Austin flight map design handoff
 
-The map is a self-contained synthetic exhibit centered on Austin–Bergstrom (AUS). A geographic grid and the normalized GeoJSON give it context without network requests. The map shows sample coverage and limits. The result panel evaluates the selected flight.
+The map is a synthetic exhibit centered on Austin–Bergstrom (AUS). OpenFreeMap provides geographic context underneath the normalized sample coverage and limits. The result panel evaluates the selected flight against the YesFly lookup service.
 
 ## Desktop
 
@@ -120,7 +120,7 @@ The Claude Design canvas sets the look, layout, and interaction model for the fl
 
 **Open contrast issue.** White text on `#12b24e` is about 2.7:1, below the 4.5:1 target for normal text. It is acceptable at button size, but weak for the 12 px badge. Either darken the green to about `#0a9b42` (about 3.5:1) or accept the trade-off. The orchestrator should decide. This is not yet resolved.
 
-**Fonts.** The canvas loads Inter from Google Fonts. The map is a self-contained exhibit with no network requests, so bundle Inter locally or let the stack fall back to Helvetica.
+**Fonts.** The application uses Helvetica or Arial from the device. The OpenFreeMap style supplies the basemap label fonts.
 
 ### Desktop layout (1440 × 900)
 
@@ -198,7 +198,14 @@ The [flight map implementation task](../tasks/flight-map-design-implementation.m
 - Use a 400 px desktop panel and a mobile bottom sheet. The sheet opens the form when a pin is set, shows the result after a successful check, and can be collapsed with its button. Keep the legend visible on desktop and available through Layers on mobile.
 - Collapse the form after a successful check. Edit restores the original inputs, and a change invalidates the result. Keep the form available after a request failure so the same check can be retried.
 - Keep the spec's unknown-coverage and failure wording, and use distinct text and styles for each state. Use a darker green for white button text, dark green text on light badges, and a local Helvetica/Arial font stack.
-- Use normalized demo geometry and the agreed API. Keep navigation placeholders, address search, account controls, pin dragging, map zoom, and copy-details actions out of this iteration.
+- Use normalized demo geometry and the agreed API. Keep navigation placeholders, address search, account controls, and copy-details actions outside the flight-map scope.
+
+### Interactive basemap
+
+- Use MapLibre GL JS and OpenFreeMap Liberty. Draw the normalized GeoJSON below the basemap's first symbol layer, with the timed hatch above the static limits.
+- Fit the initial view and Reset to Austin to the demo coverage. Support mouse and touch panning and zoom, plus zoom buttons and a nautical scale.
+- Use one draggable pin, with coordinate entry as the keyboard alternative. Panning, zooming, or resetting the camera preserves the pin and result. Setting or dragging the pin updates the flight and invalidates the previous result.
+- Keep map attribution above the mobile sheet and identify the overlays as synthetic. If the style, tiles, or renderer fail, show “Basemap unavailable” and keep the grid, local layers, and lookup available.
 
 ## Assets and handoff
 

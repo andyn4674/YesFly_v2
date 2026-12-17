@@ -1,0 +1,23 @@
+# Interactive Austin basemap
+
+- **Status:** Ready for review
+- **Owner:** Frontend coder
+- **Baseline:** `c31f645`
+- **Branch and worktree:** `feature/interactive-austin-map`, `.worktrees/interactive-austin-map`
+- **Owned scope:** Web map renderer, bundled map library, browser tests, design and feature spec updates
+- **Compose:** `yesfly-interactive-map`, port `8086`
+- **Dependencies:** [Flight Map design handoff](../docs/austin-map-design.md), interactive design export at `d59b146`, and the existing Austin dataset and lookup API
+
+## Acceptance criteria
+
+- Render OpenFreeMap Liberty underneath the normalized synthetic Austin rules. Keep demo labeling and visible attribution on desktop and mobile.
+- Support pan, zoom, reset, and a draggable pin. Camera changes preserve the result. A changed pin invalidates the result and updates the selected coordinates.
+- Retain the flight check, coordinate entry, and local grid if the basemap fails.
+- Use a local style fixture for automated basemap tests and verify real provider tiles separately.
+
+## Verification handoff
+
+- Before implementation, the new Playwright fallback case failed on `c31f645` because the UI had no basemap failure state. Ran `python -m pytest tests/e2e/test_basemap.py -k style_failure --base-url http://127.0.0.1:8086 --browser-channel chrome`.
+- After implementation, `python -m pytest tests/e2e --base-url http://127.0.0.1:8086 --browser-channel chrome --tracing retain-on-failure --screenshot only-on-failure` passed all 33 cases.
+- Compose component checks passed (5 data, 6 API, 2 frontend). The fixture-backed desktop and mobile browser harness passed.
+- Checked OpenFreeMap Liberty directly in Chrome at 1440 × 900 and 390 × 844. Both displayed real tiles, the synthetic overlays, visible attribution, and the real lookup result. The map library and stylesheet are served locally.

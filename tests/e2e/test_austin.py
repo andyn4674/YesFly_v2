@@ -18,6 +18,11 @@ HEADINGS = {
 CHECK_PATH = "/api/flight-check"
 
 
+@pytest.fixture
+def grid_basemap(page):
+    page.route("https://tiles.openfreemap.org/styles/liberty", lambda route: route.abort())
+
+
 @pytest.fixture(scope="session")
 def flight_api(playwright, base_url):
     request = playwright.request.new_context(base_url=base_url)
@@ -81,7 +86,7 @@ def expect_result(page, result):
         expect(panel).to_contain_text("No sources checked.")
 
 
-def test_desktop_pointer_and_loading(page):
+def test_desktop_pointer_and_loading(page, grid_basemap):
     page.goto("/")
     expect(page.get_by_text("Demo data", exact=True)).to_have_count(2)
     expect(page.locator("#layers .map-layer")).to_have_count(4)
@@ -103,7 +108,7 @@ def test_desktop_pointer_and_loading(page):
 
 
 @pytest.mark.parametrize("case", BROWSER_CASES, ids=[case["id"] for case in BROWSER_CASES])
-def test_map_result_matches_live_api(page, case):
+def test_map_result_matches_live_api(page, grid_basemap, case):
     page.goto("/")
     set_flight(page, case["request"])
     response = check_flight(page, page.get_by_role("button", name="Check flight", exact=True).click)
@@ -113,7 +118,7 @@ def test_map_result_matches_live_api(page, case):
 
 
 @pytest.mark.browser_context_args(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
-def test_mobile_pin_and_lookup(page):
+def test_mobile_pin_and_lookup(page, grid_basemap):
     page.goto("/")
     expect(page.locator("#layers .map-layer")).to_have_count(4)
     assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
@@ -124,7 +129,7 @@ def test_mobile_pin_and_lookup(page):
     expect_result(page, response.json())
 
 
-def test_input_edits_validation_and_failed_request(page):
+def test_input_edits_validation_and_failed_request(page, grid_basemap):
     page.goto("/")
     outside = next(case for case in BROWSER_CASES if case["id"] == "outside-coverage")
     set_flight(page, outside["request"])
@@ -147,7 +152,7 @@ def test_input_edits_validation_and_failed_request(page):
 
 
 @pytest.mark.browser_context_args(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
-def test_mobile_result_sheet_and_edit(page):
+def test_mobile_result_sheet_and_edit(page, grid_basemap):
     page.goto("/")
     expect(page.locator("#layers .map-layer")).to_have_count(4)
     page.locator("#map").tap()
@@ -184,7 +189,7 @@ def test_mobile_result_sheet_and_edit(page):
 
 
 @pytest.mark.browser_context_args(viewport={"width": 667, "height": 375}, is_mobile=True, has_touch=True)
-def test_landscape_sheet_exposes_result(page):
+def test_landscape_sheet_exposes_result(page, grid_basemap):
     page.goto("/")
     expect(page.locator("#layers .map-layer")).to_have_count(4)
     page.locator("#map").tap()
