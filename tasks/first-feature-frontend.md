@@ -1,12 +1,13 @@
 # Task: Build the Austin–Bergstrom Demo Map UI
 
-- **Status:** Backlog
+- **Status:** In progress
 - **Role:** Coder — Frontend
 - **Owner:** Austin frontend coder (`ui`)
 - **Branch:** `feature/aus-demo-ui`
 - **Worktree:** `.worktrees/aus-ui` beneath the project root
 - **Owned paths:** `web/`, `tests/frontend/`, this task log
 - **Compose project and port:** `yesfly-aus-ui`, `8083`
+- **Baseline commit:** `2fd556349ae1bf694163ff7e28a0a34c1a4055b3`
 - **Spec:** `docs/first-feature.md`
 - **Owned scope:** Map screen, pin interaction, flight-check form, API client, result display, and frontend checks.
 - **Dependencies:** Agreed design handoff, response fixtures, and Compose baseline for implementation. Normalized demo layers and working lookup endpoint for integrated verification.
@@ -35,3 +36,9 @@ Let a user place a pin near Austin–Bergstrom, enter a proposed flight time and
 Run the documented frontend checks and verify the map flow in a browser. Record the commands, results, and implementation commit SHA. Include the browser verification steps and any checks that depend on the integrated API. Mark the task `Ready for review`.
 
 Use `docker compose -p yesfly-aus-ui run --rm --build app python -m unittest discover -s tests/frontend` and the browser with a fixture-backed harness in `tests/frontend/`. Keep fixture handling confined to the harness. Use `YESFLY_PORT=8083` if exposing the standalone Compose service.
+
+## Coder handoff
+
+- Implemented the offline SVG map, pin selection by map and coordinates, UTC and AGL inputs, and result states. The UI requests `GET /demo-data.json` and `POST /api/flight-check` on the current origin.
+- Compose frontend checks passed (2 tests). Headless Chrome passed desktop and mobile checks using `python tests/frontend/browser_check.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"` and the worktree-local Playwright installation. The browser check covers pin interaction, field validation, source names, timed activity, outside coverage, and request failure.
+- Real API and normalized-layer verification belongs to the integrated worktree. The browser harness serves only the contract fixtures.
