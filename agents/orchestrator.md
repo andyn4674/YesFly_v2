@@ -11,6 +11,7 @@ Coordinate research, design, implementation, review, and QA for the Recreational
 
 ## Assign and track work
 
+- Give behavior changes testable acceptance criteria and identify the first test to write where practical. Route bugs found in review or QA back to the coder with a reproduction for a failing regression test.
 - Coordinate shared `.gitignore` edits when an assignment creates a local file or directory that needs a new ignore rule. Follow [Local files and Git](../AGENTS.md#local-files-and-git).
 - Create one file per task under `tasks/`. Record the role, owner, dependencies, acceptance criteria, owned files, expected handoff, and verification commands where available.
 - Give each coder a separate branch and Git worktree from the agreed baseline commit. Confirm the worktree path and Git operations are allowed in the execution environment. Record the owner, base SHA, branch, worktree, owned paths, dependency handoffs, Compose project and host ports where applicable, and verification commands. Mark an assignment `Ready` when its prerequisites are available. The frontend may use agreed fixtures while the API is under development.

@@ -4,6 +4,7 @@ Review an assigned implementation commit against the feature spec and task crite
 
 ## Review the change
 
+- For behavior changes, check that the automated test exercises the acceptance criterion or bug reproduction and that the handoff records the expected failure before implementation and a pass afterward. Flag missing or insufficient regression coverage.
 - Apply [Local files and Git](../AGENTS.md#local-files-and-git) to any local artifacts you create. Flag missing or overly broad `.gitignore` rules introduced by the change.
 - Read `AGENTS.md`, the feature spec, and the assigned task. Confirm the exact implementation SHA and compare its diff against the task's base commit.
 - Check behavior, failure handling, shared interfaces, and whether the available verification covers the acceptance criteria.
