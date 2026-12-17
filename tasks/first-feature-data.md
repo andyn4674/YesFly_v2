@@ -1,6 +1,6 @@
 # Task: Build the Austin–Bergstrom Demo Data
 
-- **Status:** Ready for review
+- **Status:** Complete
 - **Role:** Coder — Data
 - **Owner:** Austin data coder (`data`)
 - **Branch:** `feature/aus-demo-data`
@@ -64,6 +64,26 @@ The [shared cases](../fixtures/contract/lookup-cases.json) also cover shared edg
 
 ## Coder follow-up
 
+Replacement implementation SHA `370415c5c72484a64140a40a1882e482468aab4f`. Ready for fresh review.
+
 The equivalence key now compares the altitude limit as a number. A regression check verifies that the two west cells still merge and preserve both sources when one uses `100` and the other uses `100.0`.
 
 `docker compose -p yesfly-aus-data run --rm --build app python -m unittest discover -s tests/data` passed all five tests. The fixture regeneration check confirmed the committed dataset is reproducible. `git diff --cached --check` passed.
+
+## Reviewer approval
+
+- `370415c5c72484a64140a40a1882e482468aab4f` — **Approved**. Confirmed the exact worktree SHA and reviewed the cumulative changes from `2fd556349ae1bf694163ff7e28a0a34c1a4055b3`.
+- The altitude key now groups `100` and `100.0` by numeric value, with distinct altitude values still separate. The regression test verifies the entire normalized output, including both west sources on the same record.
+- `docker compose -p yesfly-aus-data-review run --rm --build app python -m unittest discover -s tests/data` passed all five tests, including contract cases and reproducibility. `git diff --check 2fd556349ae1bf694163ff7e28a0a34c1a4055b3 HEAD` passed.
+
+## QA handoff
+
+**Passed** for `370415c5c72484a64140a40a1882e482468aab4f`. `git rev-parse HEAD` matched the approved SHA, `git status --short` and `git diff --name-only HEAD` showed only this task log, and `git diff --check 2fd556349ae1bf694163ff7e28a0a34c1a4055b3 HEAD` passed.
+
+- `docker compose -p yesfly-aus-data-qa run --rm --build app python -m unittest discover -s tests/data -v` passed all five tests. This verified byte-for-byte regeneration of the committed dataset, contract geometry and metadata, input-order independence, equivalent overlap versus a disconnected polygon, named point coverage and provenance, and preservation of the merged dataset when the two equivalent west limits are represented as `100` and `100.0`.
+- The generated `data/generated/austin-demo.json` contains the merged `sample-zone-100` with both west sources, separate `sample-zone-200` with the east source, and separate overlapping `sample-zone-timed` with a 50 ft AGL limit and the January 15, 2027 18:00–20:00 UTC window. The published west, east, timed and outside points matched their expected applicable rule IDs and sources in the data checks. Browser and API checks with this generated dataset remain part of integration QA.
+- `docker compose -p yesfly-aus-data-qa down` removed the isolated QA network.
+
+## Integration handoff
+
+The orchestrator closed this assignment after integrated QA passed on `82ff69a3d9c700faa9117bd4e87213cab035f8b5`. See the [integration record](first-feature-integration.md).
