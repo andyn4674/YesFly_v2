@@ -1,12 +1,13 @@
 # Task: Build the Austin–Bergstrom Demo Data
 
-- **Status:** Backlog
+- **Status:** Ready for review
 - **Role:** Coder — Data
 - **Owner:** Austin data coder (`data`)
 - **Branch:** `feature/aus-demo-data`
 - **Worktree:** `.worktrees/aus-data` beneath the project root
 - **Owned paths:** `data/`, `tests/data/`, this task log
 - **Compose project and port:** `yesfly-aus-data`, `8081`
+- **Baseline commit:** `2fd556349ae1bf694163ff7e28a0a34c1a4055b3`
 - **Spec:** `docs/first-feature.md`
 - **Owned scope:** Synthetic source fixtures, normalization, polygon merging, and data checks.
 - **Dependencies:** Shared schema, contract fixtures, and Compose baseline.
@@ -35,3 +36,20 @@ Produce normalized GeoJSON for the Austin–Bergstrom demo. Provide a coverage g
 Run the documented data checks in your worktree. Record the normalized output paths, example points, commands, results, and implementation commit SHA. Mark the task `Ready for review`.
 
 Use `docker compose -p yesfly-aus-data run --rm --build app python -m unittest discover -s tests/data`. Use the stable IDs, source IDs and named coordinates in the shared fixtures. The data task owns raw sample cells and reproducible normalization to `data/generated/austin-demo.json`.
+
+## Coder handoff
+
+The raw coverage and four restriction pieces are in [the synthetic input](../data/raw/austin-demo.json). `python -m data.normalize` regenerates [the API and map dataset](../data/generated/austin-demo.json). The west pieces merge into `sample-zone-100` and preserve both west sources. The neighboring 200 ft rule and overlapping timed 50 ft rule retain their own geometries and sources.
+
+| Named point | Latitude | Longitude | Expected at 150 ft AGL and Jan 15, 2027, 18:00 UTC |
+| --- | ---: | ---: | --- |
+| West 100 ft area | 30.18 | -97.69 | `restriction_applies`, west 100 ft rule with both cell sources |
+| East 200 ft area outside the timed footprint | 30.18 | -97.65 | `no_restriction_found`, sample dataset source |
+| East 200 ft area inside the timed footprint | 30.20 | -97.66 | `restriction_applies`, timed 50 ft rule and source. At 20:00 UTC it returns `no_restriction_found`. |
+| Outside demo coverage | 30.18 | -97.60 | `unknown`, empty IDs and sources |
+
+The [shared cases](../fixtures/contract/lookup-cases.json) also cover shared edges, an exact altitude limit, and overlapping matches.
+
+- `docker compose -p yesfly-aus-data run --rm --build app python -m data.normalize` generated the committed dataset.
+- `docker compose -p yesfly-aus-data run --rm --build app python -m unittest discover -s tests/data` passed four tests.
+- `git diff --cached --check` passed.
