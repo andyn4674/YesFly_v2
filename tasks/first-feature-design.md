@@ -39,3 +39,7 @@ The orchestrator accepted and linked the export from the feature spec on 2026-12
 The canvas map is a schematic illustration with invented roads and labels. The frontend must render the real normalized GeoJSON and avoid invented roads, as the spec says. No shared contract changes are requested.
 
 The orchestrator accepted the visual export at `b09f482` and recorded the layout, copy, contrast, and scope decisions in the [design handoff](../docs/austin-map-design.md#implementation-decisions). Implementation and verification are tracked in the [flight map task](flight-map-design-implementation.md).
+
+### Interactive prototype (2026-12-17)
+
+[web/prototype/flight-map.html](../web/prototype/flight-map.html) is a single-file interactive prototype of the approved design, built with MapLibre GL JS and the OpenFreeMap Liberty style. The demo server serves it at `/prototype/flight-map.html`. See [docs/design/README.md](../docs/design/README.md) for details. It uses prototype-only circular demo rules (Class C inner ring, Class C shelf, demo TFR), not the contract fixture, so treat it as a visual and interaction reference only. It was checked by parsing the script and running its lookup against nine test points. It was not tested in a browser from this session, and live OpenFreeMap tiles could not load in the preview, so only the offline fallback map was reviewed.
