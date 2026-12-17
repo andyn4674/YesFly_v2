@@ -61,7 +61,7 @@ The map is a self-contained synthetic exhibit centered on Austin–Bergstrom (AU
 └────────────────────────────────┘
 ```
 
-At widths around 900 px and above, use a flexible map column and a roughly 340–380 px form column. Below that, stack the map, always-visible legend, form, then result. Reserve about 300 px of height for the map on narrow screens and let the document scroll. Controls should have around 44 px touch targets and visible focus. Use a simple system sans-serif, a cool neutral background, dark ink, and a navy submit button. Keep result headings in text and ensure foreground and background contrast.
+At widths around 900 px and above, use a flexible map column and a roughly 340–380 px form column. Below that, stack the map, always-visible legend, form, then result. Reserve about 300 px of height for the map on narrow screens and let the document scroll. Controls should have around 44 px touch targets and visible focus. For colors, type, and component styling, follow [Visual direction](#visual-direction-approved-canvas) below, which replaces the earlier navy submit button and system-sans-serif guidance. Keep result headings in text and ensure foreground and background contrast.
 
 ## Map and pin
 
@@ -89,6 +89,108 @@ Display “Demo data” in the map heading and beside every result panel heading
 
 Use a polite live region for loading and completed check updates and keep keyboard focus predictable after submit. Sources are plain names from the response. Display all IDs when local label resolution is unavailable. The response shape only needs status, reason, matching IDs and sources. The typed validation response supplies field feedback. Local layers provide map geometry and optional result rule labels.
 
+## Visual direction (approved canvas)
+
+The Claude Design canvas sets the look, layout, and interaction model for the flight map. It is a visual direction built on illustrative data, not a replacement for this spec.
+
+- **Canvas:** <https://claude.ai/artifact/FS3PfUw98ZMsHJdx7JcW5r> (“YesFly Flight Map”, version 10, 2026-12-17). The link is private. The owner must share it from the page's Share menu before other agents can open it.
+- **Export:** [flight-map-design.pdf](design/flight-map-design.pdf), nine pages, one per frame in the order of the State examples table below. [design/README.md](design/README.md) maps pages to frames.
+- **Precedence:** where the canvas and the sections above disagree on copy, defaults, states, data, or contracts, the sections above win. [Differences from the canvas](#differences-from-the-canvas) lists each gap and what to build.
+
+### Design tokens
+
+| Token | Value | Use |
+| --- | --- | --- |
+| Primary green | `#12b24e` | Primary buttons, logo mark, “Demo data” badge, active-nav indicator, checkboxes. Text on it is white. |
+| Green text | `#0e6b28` | Green used as text on white: “Demo data” tag, active mobile tab, text links. |
+| Ink | `#1b1d21` | Body text and headings. |
+| Muted | `#5a6068` | Secondary text, placeholders, meta lines. |
+| Borders | `#dcdee2` (surfaces), `#c4c7cd` (controls) | Cards, panels, inputs. |
+| Surfaces | `#ffffff`, `#f5f5f3`, `#f7f7f6` | Panels, source box, empty and summary states. |
+| Selection | `#1456d9` | Pin only. |
+| Restricted | text `#9b1c1c`, fill `#fdecea`, border `#e8a8a3` | “Restriction applies” badge and map ring. |
+| Unknown | text `#374151`, fill `#f3f4f6`, dashed border `#6b7280` | “Coverage unknown” badge and card. |
+| Failure | text `#7a3b00`, fill `#fff3e0`, border `#e0a96d` | “Could not check flight” badge. |
+| Map layers | purple `#7a3fb5` (airspace limits), orange `#d97706` hatch (timed limit), grey `#5b6168` dashed (coverage boundary) | Reserve strong colors for layers, selection, and status. Map the two static limits and the timed limit to the sample layers by legend text, never color alone. |
+| Typeface | Inter, Helvetica, sans-serif | One family. Weights 400, 500, 600. |
+| Type sizes | 11 (tags), 12 (labels, meta), 13 (secondary), 14 (body, controls), 16 (card heading), 18 (panel heading, unknown-state heading) | Line height 20 for 14, 24 for 16 and 18. |
+| Spacing scale | 4, 8, 12, 16, 24 px | Gaps and padding. |
+| Corner radius | 2 px (badges, tags, chips), 3 px (buttons, inputs, small cards), 4 px (result cards, sheet top) | Sharp corners. Round only the user icon and the pin's ground shadow. |
+| Control size | Desktop inputs 40 px, desktop primary button 44 px. Mobile inputs 44 px, primary button 48 px. Map zoom buttons 44 px. | Meets the 44 px touch target. |
+
+**Open contrast issue.** White text on `#12b24e` is about 2.7:1, below the 4.5:1 target for normal text. It is acceptable at button size, but weak for the 12 px badge. Either darken the green to about `#0a9b42` (about 3.5:1) or accept the trade-off. The orchestrator should decide. This is not yet resolved.
+
+**Fonts.** The canvas loads Inter from Google Fonts. The map is a self-contained exhibit with no network requests, so bundle Inter locally or let the stack fall back to Helvetica.
+
+### Desktop layout (1440 × 900)
+
+- **Header (56 px):** YesFly mark and name, navigation (Home, Flying, Map with Map active and underlined in green), address search, a green “Demo data” badge, and a circular account button.
+- **Map (flexible, left):** largest element. Overlays: hint chip at top left (“Click the map to drop a pin”, then “Drag the pin, or click elsewhere to move it”), zoom controls at top right, layers legend at bottom left, a persistent “Demo data · synthetic layers, not FAA data” chip at bottom center, and a scale bar at bottom right. The pin carries a text chip with the status.
+- **Side panel (400 px, right):** the form and the result together. Order: “Flight check” heading, Location, Date and Time, Altitude, Check button, then the result card.
+- **After a check:** the date, time, altitude, and button collapse into a one-line “Result for …” summary with an Edit button. This leaves room for the result.
+- **Result card order:** status badge, one-line headline, reason, key facts, **Source box**, and “Map information only. This is not FAA authorization.”
+- **Link to the map:** a restriction outlines the matching rule's footprint on the map and tags it “Applies here · <rule id>”. Unknown coverage tags the coverage boundary.
+
+### Mobile layout (390 × 844)
+
+- **Header (52 px):** mark and name, “Demo data” badge, search button.
+- **Map:** fills the space between header and tab bar. Zoom, zoom out, and layers buttons sit at top right.
+- **Tab bar (56 px):** Home, Flying, Map (active), Account (circle).
+- **Bottom sheet over the map:** three heights, so the pin stays visible above it.
+  - Peek (about 192 px): “No pin placed” and a disabled Check button.
+  - Form (about 404 px): location, date, time, altitude, Check button.
+  - Result (about 596 px): collapse button, one-line input summary with Edit, status badge, headline and reason, then the Source box, then details below the fold.
+
+### State examples
+
+Each is a frame on the canvas, desktop and mobile. PDF pages: desktop 1–4 (initial, restricted, unknown, failure), mobile 5–9 (initial, form, restricted, unknown, failure).
+
+| State | Canvas frame | What it demonstrates |
+| --- | --- | --- |
+| Initial, no pin | Desktop · Initial; Mobile · Initial | Empty location row, disabled Check button, “No result yet” card explaining that a status, reason, and source will appear. |
+| Pin placed, form open | Mobile · Pin placed, panel open | Pin visible above the sheet, form filled with defaults. |
+| Restriction | Desktop · Restricted result; Mobile · Restricted | Red badge with a text label and icon, reason, source with demo rule id, ring on the map. |
+| Unknown coverage | Desktop · Unknown coverage; Mobile · Unknown coverage | Grey dashed card, larger icon, strong first line, two separate boxes: solid “Checked” and dashed “Not checked”, source box labeled “Sources checked”, “Move pin into coverage” action. |
+| Request failure | Desktop · Request failure; Mobile · Request failure | Amber badge, “No status received”, saved inputs, “Try again” and “Copy details”, source shown as “Not reached”. |
+
+### Interaction notes
+
+1. **Drop a pin.** A click or tap places the pin. The location row fills with coordinates and the Check button enables. Click elsewhere or drag the pin to move it. Clear removes it.
+2. **Set inputs.** Defaults come from [Map and pin](#map-and-pin). Out-of-range altitude shows an inline message.
+3. **Check.** The button shows progress and the result card shows a loading placeholder. Status, reason, and source arrive together. Focus moves to the result heading and the update is announced politely. The pin gets a matching text chip.
+4. **Unknown coverage is a result, not an error.** It states what was and was not checked, never says “clear”, and offers “Move pin into coverage”, which pans to the nearest covered area.
+5. **Request failure** keeps the pin and inputs. “Try again” repeats the same request. “Copy details” copies the error code and request id. No status is shown.
+6. **Mobile sheet.** Dragging the handle or tapping the chevron collapses it. Tapping the map in any state moves the pin and drops the sheet to peek. After a check the sheet rises to result height. Edit returns to the form with values kept. The layers button opens the legend as a popover.
+
+### Copy rules
+
+- Always show a text label with each status. Never rely on color alone.
+- Keep “Demo data” visible at all times: in the header, beside each result heading, in the Source box, and on the map. Synthetic layers are labeled as synthetic.
+- Every result includes a Source box with the source display name, rule id when available, that it is synthetic, effective time, and the check date. Unknown coverage lists “Sources checked”. A failed request shows “Not reached”.
+- Never describe missing or unknown coverage as clear. Say what was not checked.
+- Show “Map information only. This is not FAA authorization.” in each result.
+- Show overlapping rules as separate lines, for example “Also here: …”.
+- Use sentence case for headings and buttons. Badges are uppercase with letter spacing.
+
+### Differences from the canvas
+
+The canvas uses illustrative content. Build these items to the spec, not the mockup. Items marked **Decision** change the spec and need the orchestrator's approval.
+
+| Canvas shows | Build |
+| --- | --- |
+| Rule names and limits such as “Class C inner ring”, “DEMO-C-AUS-INNER”, a 400 ft demo limit, and a demo temporary restriction | The sample layers and limits from the normalized GeoJSON (100 ft and 200 ft AGL static limits, 50 ft AGL timed limit). Use the contracted altitude range. |
+| Date “Dec 18, 2026”, time “2:30 PM CST”, altitude 200 ft | Defaults and UTC labeling from [Map and pin](#map-and-pin): Jan 15, 2027 at 18:00 UTC and 150 ft AGL. |
+| Badges “Restricted”, “Unknown”, “Check failed”; button “Check flight status” | Exact copy from [Result and form states](#result-and-form-states): “Restriction applies”, “Coverage unknown”, “Could not check flight”, “Check flight”. |
+| Unknown heading “Not checked. Don't assume it's clear.” | Use “Coverage unknown” and “No sources checked.” as the key copy. **Decision:** whether the extra line may appear as secondary text. |
+| Schematic map with roads, lake, river, and labels | Render the real normalized boundaries on a plain grid. The spec says to avoid invented roads and imagery. The canvas map is illustration only. |
+| Address search field | No search in the first milestone. Use “Enter coordinates” with latitude and longitude fields and “Set pin”. **Decision:** whether to add search later. |
+| Home and Flying navigation items | Placeholders. Only Map is in scope. **Decision:** hide them or show them disabled. |
+| Result stays on screen after an input edit, dimmed as stale | “Selection edited” clears the prior result and invalidates the in-flight response. The spec governs. |
+| Form collapses to a one-line summary with Edit after a check | Visual proposal. Editing still follows “Selection edited”. **Decision:** accept the collapse. |
+| Mobile bottom sheet over a full-height map, layers in a popover | The spec stacks map, always-visible legend, form, then result below about 900 px. **Decision:** the sheet layout is a proposed change. Do not build it until accepted. Keep the legend visible if it is. |
+| Side panel 400 px wide | The spec says a roughly 340–380 px form column. **Decision:** pick one. |
+| Layer legend with “Temporary restriction (demo)” | Keep the layer labels from the sample data, including the timed-limit active and inactive text. |
+
 ## Assets and handoff
 
-The desktop and mobile wireframes above are the design export. The frontend uses inline SVG, CSS, and the shared sample GeoJSON for map graphics. A simple path pin, dashed stroke, and hatch pattern can be drawn locally. Claude Design was unavailable in the connected tools and local installation checks. No shared contract changes are requested.
+The desktop and mobile wireframes above remain the structural reference. The approved Claude Design canvas is the visual reference. Its export is [docs/design/flight-map-design.pdf](design/flight-map-design.pdf). The frontend uses inline SVG, CSS, and the shared sample GeoJSON for map graphics. A simple path pin, dashed stroke, and hatch pattern can be drawn locally. The differences table lists the open decisions. No shared contract changes are requested.
