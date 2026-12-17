@@ -1,6 +1,6 @@
 # Interactive Austin basemap
 
-- **Status:** Ready for review
+- **Status:** Complete
 - **Owner:** Frontend coder
 - **Baseline:** `c31f645`
 - **Branch and worktree:** `feature/interactive-austin-map`, `.worktrees/interactive-austin-map`
@@ -27,3 +27,9 @@
 - **Changes requested** on `97a7a0a77165456d2dc381c3b2bf4668ccb4c127`. Double-click zoom changed coordinates and cleared the result. The open landscape result sheet covered the Zoom out and Reset buttons. Both new Playwright regressions failed before the follow-up.
 - Camera gestures now cancel the pending single-click selection. In short landscape view, the camera buttons sit in a row above the sheet. Both regressions and the full 35-case Playwright suite passed after the changes.
 - **Changes requested** on `656435e0a5ba40f08ddac2d46499c624bf298754`. Chrome recognized a slow double-click after the single-click timer fired. The revised regression failed before the fix because the nautical scale changed. Pin placement now handles clicks directly, and zoom uses the wheel, pinch gesture, or buttons.
+
+## Review and QA
+
+- **Approved** and **Passed** on `5837dcc7f14ea6347698b852ea629718956b452d`. Review verified slow double-click pin placement, wheel zoom preserving the completed lookup, and landscape Zoom out and Reset controls above the sheet.
+- Independent QA ran `python -m pytest tests/e2e --base-url http://127.0.0.1:8086 --browser-channel chrome --output test-results/qa -q` and passed all 35 tests. `docker compose -p yesfly-interactive-map run --rm app python -m unittest discover -s tests/<suite>` passed all 13 component checks for data, API and frontend.
+- Verified live OpenFreeMap tiles, attribution and the real lookup in Chrome on desktop and mobile. The live map also passed wheel and pinch zoom checks with the lookup still visible. The Compose demo remains available at `http://127.0.0.1:8086`.
