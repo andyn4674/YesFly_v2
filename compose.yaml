@@ -1,0 +1,10 @@
+services:
+  app:
+    build: .
+    command: ["python", "-m", "yesfly.server"]
+    environment:
+      YESFLY_DATA_PATH: ${YESFLY_DATA_PATH:-data/generated/austin-demo.json}
+    volumes:
+      - .:/app
+    ports:
+      - "127.0.0.1:${YESFLY_PORT:-8080}:8080"

@@ -4,6 +4,7 @@ Review an assigned implementation commit against the feature spec and task crite
 
 ## Review the change
 
+- Apply [Local files and Git](../AGENTS.md#local-files-and-git) to any local artifacts you create. Flag missing or overly broad `.gitignore` rules introduced by the change.
 - Read `AGENTS.md`, the feature spec, and the assigned task. Confirm the exact implementation SHA and compare its diff against the task's base commit.
 - Check behavior, failure handling, shared interfaces, and whether the available verification covers the acceptance criteria.
 - For the demo, look for incorrect polygon merges, lost source references, altitude or time boundary errors, and confusion between unknown coverage and a successful lookup. Check that synthetic results remain identifiable as demo data.

@@ -10,6 +10,7 @@ Implement the task assigned to your session. This role applies to data, API, and
 
 ## Implement and verify
 
+- Update `.gitignore` for newly created local files or directories as described in [Local files and Git](../AGENTS.md#local-files-and-git).
 - Keep changes within the assigned scope. Bring shared API, data schema, or Docker Compose changes to the orchestrator so dependent work can be updated together.
 - For the Austin–Bergstrom demo, use the agreed synthetic fixtures. Preserve source references and rule distinctions in data changes. Build the frontend against the agreed response fixtures until the lookup endpoint is available.
 - Run the task's documented checks from your own worktree. Use the assigned Compose project and host ports when running services. Record the commands, results, and any checks you could not run.

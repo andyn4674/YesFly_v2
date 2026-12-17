@@ -42,8 +42,8 @@ Merge adjacent or overlapping polygons when they represent the same rule and mat
 
 ```json
 {
-  "latitude": 30.2672,
-  "longitude": -97.7431,
+  "latitude": 30.18,
+  "longitude": -97.69,
   "plannedAt": "2027-01-15T18:00:00Z",
   "altitudeFtAgl": 150
 }
@@ -55,11 +55,15 @@ Example response for a synthetic restriction:
 {
   "status": "restriction_applies",
   "reason": "The planned altitude exceeds the 100 ft AGL limit in this sample area.",
-  "matchedRestrictionIds": ["sample-zone-a"],
+  "matchedRestrictionIds": ["sample-zone-100"],
   "sources": [
     {
-      "id": "sample-airspace",
-      "name": "Synthetic sample airspace dataset"
+      "id": "sample-airspace-west-a",
+      "name": "Synthetic west sample cell A"
+    },
+    {
+      "id": "sample-airspace-west-b",
+      "name": "Synthetic west sample cell B"
     }
   ]
 }
@@ -73,6 +77,20 @@ Example response for a synthetic restriction:
 
 Return a validation error for missing or invalid input. In the UI, display `no_restriction_found` as “No restriction found in sample data.”
 
+### Demo contract decisions
+
+- Use closed polygon boundaries. A point on a shared edge belongs to both polygons. Evaluate each rule independently and include only the rules it triggers. The same closed-boundary convention applies to coverage and polygon-hole rings. An interior point of a hole is outside that polygon.
+- A sample altitude rule applies above its limit. Exactly at the limit, the rule does not apply. For all rules, `startsAt` is inclusive, `endsAt` is exclusive, and a null endpoint has no bound. These choices define the synthetic evaluation only.
+- Requests are JSON objects. Coordinates and altitude are finite JSON numbers, with latitude in `[-90, 90]`, longitude in `[-180, 180]` and altitude greater than or equal to zero. `plannedAt` is an ISO 8601 UTC date-time with seconds, a trailing `Z`, and optional fractional seconds up to six digits. Extra keys may be ignored.
+- Evaluated lookups return HTTP 200. Unknown results have `matchedRestrictionIds: []` and `sources: []`. Covered results without an applicable rule have an empty ID list and identify the synthetic dataset from `coverage.sources`. For applicable rules, sort IDs and deduplicated sources by ID. The reason explains every applicable limit, including a timed rule when present.
+- Invalid JSON, non-object bodies, and invalid or missing inputs return HTTP 400 with `{"error":{"code":"invalid_request","message":"…","fields":{}}}`. For invalid fields, `fields` maps request field names to their displayable messages. Malformed bodies use an empty `fields` object. The frontend shows other failed requests separately from unknown coverage.
+- The normalized package at `data/generated/austin-demo.json` contains `coverage: {geometry, sources}` and `restrictions: [...]`. Polygon rings are closed in WGS84 coordinates. Each demo rule uses `ruleType: "altitude_limit"`, a numeric `maxAltitudeFtAgl`, `airspaceClass` as a string or `null`, and nullable UTC time bounds. Altitude reference is always AGL and the synthetic rules have no exceptions or authorization conditions. The output retains all source IDs from merged pieces. Full fixtures use the stable IDs and example points in the [lookup cases](../fixtures/contract/lookup-cases.json).
+- The Python service serves the web UI from `web/`, the normalized package at `GET /demo-data.json`, and the lookup at `POST /api/flight-check` on the same origin. `YESFLY_DATA_PATH` can select a contract fixture for component development. Integration uses the default normalized path and real endpoint. The map uses local geometry and no external tiles or services.
+
+The [small contract dataset](../fixtures/contract/austin-sample.json) supports standalone API and UI work. The [lookup cases](../fixtures/contract/lookup-cases.json) capture expected statuses, IDs, sources, and error bodies. Reasons and validation message text in the cases are illustrative. Production data ingestion, live-source freshness, authorization, and real flight advice are outside this demo.
+
+See the [accepted design handoff](austin-map-design.md) for desktop and mobile interactions and [source research](austin-source-research.md) for evidence and deferred live-data questions.
+
 ## Work split
 
 | Task | Owner | Deliverable |
@@ -81,9 +99,7 @@ Return a validation error for missing or invalid input. In the UI, display `no_r
 | `tasks/first-feature-api.md` | API coder | Lookup endpoint, input validation, and evaluation of sample rules. |
 | [Frontend task](../tasks/first-feature-frontend.md) | Frontend coder | Map, pin selection, time and altitude inputs, and result states. Build against agreed response fixtures while the API is in development. |
 
-The orchestrator owns this spec and coordinates changes to the shared contract. Commit small shared contract fixtures and the minimum Docker Compose setup before creating the coder worktrees. The data task delivers the full demo geometry and named lookup points. Link the agreed design handoff here when it is ready.
-
-Before assigning implementation, capture expected fixture results for a point on a shared polygon boundary, a lookup at the altitude limit, and the exact start and end of the timed rule. Specify how an unknown response represents sources and matched restriction IDs, and agree on the validation error shape the frontend consumes.
+The orchestrator owns this spec and coordinates changes to the shared contract. The data task delivers the full demo geometry and named lookup points.
 
 ## Acceptance criteria
 

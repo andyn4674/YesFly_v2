@@ -2,8 +2,11 @@
 
 - **Status:** Backlog
 - **Role:** Coder — Frontend
-- **Proposed branch:** `feature/aus-demo-ui`
-- **Proposed worktree:** `../drone-ui`
+- **Owner:** Austin frontend coder (`ui`)
+- **Branch:** `feature/aus-demo-ui`
+- **Worktree:** `.worktrees/aus-ui` beneath the project root
+- **Owned paths:** `web/`, `tests/frontend/`, this task log
+- **Compose project and port:** `yesfly-aus-ui`, `8083`
 - **Spec:** `docs/first-feature.md`
 - **Owned scope:** Map screen, pin interaction, flight-check form, API client, result display, and frontend checks.
 - **Dependencies:** Agreed design handoff, response fixtures, and Compose baseline for implementation. Normalized demo layers and working lookup endpoint for integrated verification.
@@ -30,3 +33,5 @@ Let a user place a pin near Austin–Bergstrom, enter a proposed flight time and
 ## Verification and handoff
 
 Run the documented frontend checks and verify the map flow in a browser. Record the commands, results, and implementation commit SHA. Include the browser verification steps and any checks that depend on the integrated API. Mark the task `Ready for review`.
+
+Use `docker compose -p yesfly-aus-ui run --rm --build app python -m unittest discover -s tests/frontend` and the browser with a fixture-backed harness in `tests/frontend/`. Keep fixture handling confined to the harness. Use `YESFLY_PORT=8083` if exposing the standalone Compose service.
