@@ -1,9 +1,11 @@
 # Observe a flyer checking a proposed flight
 
-- **Status:** Backlog
+- **Status:** Ready
 - **Owner:** Orchestrator
 - **Participant:** Project owner
 - **Dependencies:** [Flight map implementation](flight-map-design-implementation.md), a running demo, and a recreational flyer who can try it
+
+The project owner will try the demo. The verified local stack is running on `http://127.0.0.1:8085` on the development machine.
 
 Run the session on a phone or at a desktop first without explaining the layout. Have the participant place a pin and complete a check at 150 ft AGL and Jan 15, 2027 at 18:00 UTC. Then have them change an input and try a point outside the demo boundary.
 

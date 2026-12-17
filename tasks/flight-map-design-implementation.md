@@ -1,6 +1,6 @@
 # Implement the Austin flight map design
 
-- **Status:** Ready for review
+- **Status:** Complete
 - **Owner:** Frontend coder
 - **Baseline:** `91d667f`
 - **Branch and worktree:** `feature/flight-map-design`, `.worktrees/flight-map-design`
@@ -26,3 +26,11 @@
 
 - **Changes requested** on `b91e9dda6e7b9e4618453f609ef227f6366337bf`. In Chrome at 667 × 375, the successful lookup focused the result heading below the visible part of the sheet. The new landscape regression failed with a viewport intersection of zero before the fix.
 - The result card now scrolls just enough to bring the focused heading into view. All 30 Playwright cases passed after the fix, including the landscape reproduction.
+- **Approved** on `f851df4598cf809e73503cedfe0e203c6c380578`. The reviewer verified a visible, focused result at 1440 × 900, 390 × 844, 320 × 640, and 667 × 375 using the live Compose app.
+
+## QA and integration
+
+- **Passed** on the same `f851df4598cf809e73503cedfe0e203c6c380578` with a clean checkout. `python -m pytest tests/e2e --base-url http://127.0.0.1:8085 --browser-channel chrome --output test-results/qa -q` passed all 30 tests.
+- `docker compose -p yesfly-map-design run --rm app python -m unittest discover -s tests/<suite>` passed 5 data, 6 API, and 2 frontend tests.
+- Exploratory Chrome checks at 1440 × 900 desktop, 390 × 844 portrait, and 667 × 375 landscape verified demo labeling, the outside-coverage result, Edit preserving the pin and inputs, and request failure appearing separately. The Layers control opened and closed on both touch layouts.
+- The [GitHub Actions run](https://github.com/andyn4674/YesFly_v2/actions/runs/50168173346) passed on this implementation commit in [PR #6](https://github.com/andyn4674/YesFly_v2/pull/6). The orchestrator accepted the implementation for review and left the localhost stack running for [feedback](flight-map-feedback.md).
