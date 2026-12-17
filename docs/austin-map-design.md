@@ -122,6 +122,22 @@ The Claude Design canvas sets the look, layout, and interaction model for the fl
 
 **Fonts.** The canvas loads Inter from Google Fonts. The map is a self-contained exhibit with no network requests, so bundle Inter locally or let the stack fall back to Helvetica.
 
+### Map renderer: MapLibre and OpenFreeMap
+
+The canvas map is styled after the OpenFreeMap Liberty basemap. I matched its colors and road hierarchy by eye. It is not a tile render, so the real map will differ in detail. Build the map with these rules:
+
+- **Library and style:** MapLibre GL JS with the OpenFreeMap vector style `https://tiles.openfreemap.org/styles/liberty`. Positron and Bright are alternatives if a quieter basemap is needed behind the layers.
+- **Demo layers:** add the normalized coverage and limit GeoJSON as sources after the map's `load` event and draw them as fill and line layers. Insert them below the first symbol layer (`map.addLayer(layer, firstSymbolId)`) so basemap labels stay readable. Draw the timed layer above the static limits.
+- **Pin:** one draggable `maplibregl.Marker`. A default draggable marker is keyboard accessible. Place and move it from the map `click` event's `lngLat`, and keep “Enter coordinates” and “Set pin” as the keyboard alternative. Use the underlying location when layers overlap. Keep the marker's text chip for the status.
+- **Controls:** zoom in, zoom out, and the layers popover match the canvas. A MapLibre navigation control can supply zoom.
+- **Attribution:** MapLibre adds it automatically. Keep it visible: “MapLibre · © OpenFreeMap © OpenMapTiles · Data from OpenStreetMap”. On mobile place it just above the bottom sheet, not under it.
+- **Labeling:** the basemap is real OpenStreetMap data and the layers on it are synthetic. Keep the “Demo data” label and the “synthetic layers, not FAA data” chip so the basemap cannot make the layers look official.
+- **Fonts:** basemap labels use the glyphs from the OpenFreeMap style, not Inter. Only the app's own UI uses the Inter stack.
+- **Failure:** if the style or tiles fail to load, keep the demo layers on a plain background and show a non-blocking “Basemap unavailable” notice. Lookup keeps working. Keep this separate from the “Could not load demo map layers” state.
+- **Tests:** do not call the tile service in tests. Stub the style with an empty style, and test layers and pin behavior against that.
+
+**Decision for the orchestrator:** this adds a third-party service and loads tiles over the network, which conflicts with the intro's “self-contained, no network requests” goal. It also replaces the “no invented roads” rule, because the basemap now supplies real roads. Accept both or keep a local-only map.
+
 ### Desktop layout (1440 × 900)
 
 - **Header (56 px):** YesFly mark and name, navigation (Home, Flying, Map with Map active and underlined in green), address search, a green “Demo data” badge, and a circular account button.
@@ -182,7 +198,7 @@ The canvas uses illustrative content. Build these items to the spec, not the moc
 | Date “Dec 18, 2026”, time “2:30 PM CST”, altitude 200 ft | Defaults and UTC labeling from [Map and pin](#map-and-pin): Jan 15, 2027 at 18:00 UTC and 150 ft AGL. |
 | Badges “Restricted”, “Unknown”, “Check failed”; button “Check flight status” | Exact copy from [Result and form states](#result-and-form-states): “Restriction applies”, “Coverage unknown”, “Could not check flight”, “Check flight”. |
 | Unknown heading “Not checked. Don't assume it's clear.” | Use “Coverage unknown” and “No sources checked.” as the key copy. **Decision:** whether the extra line may appear as secondary text. |
-| Schematic map with roads, lake, river, and labels | Render the real normalized boundaries on a plain grid. The spec says to avoid invented roads and imagery. The canvas map is illustration only. |
+| Basemap in the OpenFreeMap Liberty style, with Austin-area roads, lakes, and labels drawn by hand | Render the real normalized boundaries over live OpenFreeMap tiles with MapLibre (see [Map renderer](#map-renderer-maplibre-and-openfreemap)). The canvas geometry, placement, and the circular Class C layers are illustrative. **Decision:** accept the third-party basemap and network use. Until accepted, the earlier rule stands: no invented roads or imagery, and no network requests. |
 | Address search field | No search in the first milestone. Use “Enter coordinates” with latitude and longitude fields and “Set pin”. **Decision:** whether to add search later. |
 | Home and Flying navigation items | Placeholders. Only Map is in scope. **Decision:** hide them or show them disabled. |
 | Result stays on screen after an input edit, dimmed as stale | “Selection edited” clears the prior result and invalidates the in-flight response. The spec governs. |
