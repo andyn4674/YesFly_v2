@@ -21,3 +21,8 @@
 - Baseline check on `91d667f` with only the test changes applied. `python -m pytest tests/e2e/test_austin.py -k "mobile_result_sheet or input_edits" --base-url http://127.0.0.1:8085 --browser-channel chrome` failed both cases because the existing UI had no Edit flight details control after a successful lookup.
 - After implementation, all 29 Playwright checks passed against the real Compose app at port 8085. The fixture-backed desktop and mobile browser checks also passed.
 - Compose component suites passed for data (5), API (6), and frontend (2). Inspected live map screenshots at 1440 × 900, 390 × 844, and 320 × 640 against the approved design and scope decisions.
+
+## Review and follow-up
+
+- **Changes requested** on `b91e9dda6e7b9e4618453f609ef227f6366337bf`. In Chrome at 667 × 375, the successful lookup focused the result heading below the visible part of the sheet. The new landscape regression failed with a viewport intersection of zero before the fix.
+- The result card now scrolls just enough to bring the focused heading into view. All 30 Playwright cases passed after the fix, including the landscape reproduction.

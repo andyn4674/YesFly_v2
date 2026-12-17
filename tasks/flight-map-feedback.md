@@ -2,6 +2,7 @@
 
 - **Status:** Backlog
 - **Owner:** Orchestrator
+- **Participant:** Project owner
 - **Dependencies:** [Flight map implementation](flight-map-design-implementation.md), a running demo, and a recreational flyer who can try it
 
 Run the session on a phone or at a desktop first without explaining the layout. Have the participant place a pin and complete a check at 150 ft AGL and Jan 15, 2027 at 18:00 UTC. Then have them change an input and try a point outside the demo boundary.

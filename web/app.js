@@ -224,6 +224,7 @@ function showResponse(data, plannedAt, altitudeFtAgl) {
   pinStatus.removeAttribute("hidden");
   summarizeFlight(plannedAt, altitudeFtAgl);
   title.focus({ preventScroll: true });
+  title.parentElement.scrollIntoView({ block: "nearest" });
 }
 
 function clearError(field) {

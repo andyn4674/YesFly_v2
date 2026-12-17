@@ -181,3 +181,15 @@ def test_mobile_result_sheet_and_edit(page):
     page.locator("#altitudeFtAgl").fill("151")
     expect(page.locator("#result-content")).to_contain_text("Flight details changed. Run a new check.")
     expect(page.get_by_role("heading", name="Restriction applies")).to_have_count(0)
+
+
+@pytest.mark.browser_context_args(viewport={"width": 667, "height": 375}, is_mobile=True, has_touch=True)
+def test_landscape_sheet_exposes_result(page):
+    page.goto("/")
+    expect(page.locator("#layers .map-layer")).to_have_count(4)
+    page.locator("#map").tap()
+    response = check_flight(page, page.get_by_role("button", name="Check flight", exact=True).tap)
+    assert response.ok
+    heading = page.get_by_role("heading", name=HEADINGS[response.json()["status"]], exact=True)
+    expect(heading).to_be_focused()
+    expect(heading).to_be_in_viewport(ratio=1)
