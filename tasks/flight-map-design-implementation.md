@@ -1,0 +1,23 @@
+# Implement the Austin flight map design
+
+- **Status:** Ready for review
+- **Owner:** Frontend coder
+- **Baseline:** `91d667f`
+- **Branch and worktree:** `feature/flight-map-design`, `.worktrees/flight-map-design`
+- **Owned paths:** `web/`, `tests/e2e/test_austin.py`, design handoff and task records
+- **Compose:** `yesfly-map-design`, port `8085`
+- **Dependencies:** [Visual handoff](../docs/austin-map-design.md), [feature contract](../docs/first-feature.md)
+
+## Acceptance
+
+- Apply the approved flight map visual direction on desktop and mobile using the existing synthetic layers and lookup endpoint.
+- On mobile, place a pin, enter a flight, and see status, reason, and sources in a bottom sheet. Keep the legend available through Layers.
+- Show a compact flight summary and Edit after a completed lookup. Edit restores the selected pin, time, and altitude. A changed input invalidates the previous result.
+- Use readable status text with distinct restriction, unknown coverage, and request failure states. Keep demo labeling, accessible coordinate input, and case-specific validation.
+- Verify the new Playwright case fails on the baseline and passes after implementation. Run component and browser regressions, independent QA, and GitHub Actions on the review PR.
+
+## Handoff
+
+- Baseline check on `91d667f` with only the test changes applied. `python -m pytest tests/e2e/test_austin.py -k "mobile_result_sheet or input_edits" --base-url http://127.0.0.1:8085 --browser-channel chrome` failed both cases because the existing UI had no Edit flight details control after a successful lookup.
+- After implementation, all 29 Playwright checks passed against the real Compose app at port 8085. The fixture-backed desktop and mobile browser checks also passed.
+- Compose component suites passed for data (5), API (6), and frontend (2). Inspected live map screenshots at 1440 × 900, 390 × 844, and 320 × 640 against the approved design and scope decisions.

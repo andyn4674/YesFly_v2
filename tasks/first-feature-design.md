@@ -1,6 +1,6 @@
 # Austin demo map design
 
-- **Status:** Ready for review
+- **Status:** Complete
 - **Role:** Designer
 - **Owner:** Austin design agent
 - **Dependencies:** [Feature spec](../docs/first-feature.md)
@@ -37,3 +37,5 @@ The orchestrator accepted and linked the export from the feature spec on 2026-12
 7. **Fonts.** The canvas loads Inter from Google Fonts. The map is meant to make no network requests, so bundle Inter or fall back to Helvetica.
 
 The canvas map is a schematic illustration with invented roads and labels. The frontend must render the real normalized GeoJSON and avoid invented roads, as the spec says. No shared contract changes are requested.
+
+The orchestrator accepted the visual export at `b09f482` and recorded the layout, copy, contrast, and scope decisions in the [design handoff](../docs/austin-map-design.md#implementation-decisions). Implementation and verification are tracked in the [flight map task](flight-map-design-implementation.md).
