@@ -207,6 +207,15 @@ The canvas uses illustrative content. Build these items to the spec, not the moc
 | Side panel 400 px wide | The spec says a roughly 340–380 px form column. **Decision:** pick one. |
 | Layer legend with “Temporary restriction (demo)” | Keep the layer labels from the sample data, including the timed-limit active and inactive text. |
 
+### Implementation decisions
+
+The [flight map implementation task](../tasks/flight-map-design-implementation.md) adopts the following choices where the wireframes, canvas and interaction notes differ.
+
+- Use a 400 px desktop panel and a mobile bottom sheet. The sheet opens the form when a pin is set, shows the result after a successful check, and can be collapsed with its button. Keep the legend visible on desktop and available through Layers on mobile.
+- Collapse the form after a successful check. Edit restores the original inputs, and a change invalidates the result. Keep the form available after a request failure so the same check can be retried.
+- Keep the spec's unknown-coverage and failure wording, and use distinct text and styles for each state. Use a darker green for white button text, dark green text on light badges, and a local Helvetica/Arial font stack.
+- Use normalized demo geometry and the agreed API. Keep navigation placeholders, address search, account controls, pin dragging, map zoom, and copy-details actions out of this iteration.
+
 ## Assets and handoff
 
 The desktop and mobile wireframes above remain the structural reference. The approved Claude Design canvas is the visual reference. Its export is [docs/design/flight-map-design.pdf](design/flight-map-design.pdf). The frontend uses inline SVG, CSS, and the shared sample GeoJSON for map graphics. A simple path pin, dashed stroke, and hatch pattern can be drawn locally. The differences table lists the open decisions. No shared contract changes are requested.

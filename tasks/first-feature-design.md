@@ -1,6 +1,6 @@
 # Austin demo map design
 
-- **Status:** Ready for review
+- **Status:** Complete
 - **Role:** Designer
 - **Owner:** Austin design agent
 - **Dependencies:** [Feature spec](../docs/first-feature.md)
@@ -36,10 +36,6 @@ The orchestrator accepted and linked the export from the feature spec on 2026-12
 6. **Green contrast.** White text on the chosen green `#12b24e` is about 2.7:1. Darken it to about `#0a9b42`, or accept the trade-off.
 7. **Fonts.** The canvas loads Inter from Google Fonts. The map is meant to make no network requests, so bundle Inter or fall back to Helvetica.
 
-8. **Map renderer.** The canvas map is now styled after OpenFreeMap Liberty, and the spec's new "Map renderer: MapLibre and OpenFreeMap" section requires MapLibre GL JS with OpenFreeMap tiles. This adds a third-party service and runtime network requests. It conflicts with the spec's earlier "self-contained, no network requests" goal. It also replaces the "no invented roads" rule, because the basemap supplies real roads. Accept both, or keep a local-only map.
+The canvas map is a schematic illustration with invented roads and labels. The frontend must render the real normalized GeoJSON and avoid invented roads, as the spec says. No shared contract changes are requested.
 
-The canvas basemap is a hand-drawn approximation of Liberty, not a tile render. The frontend must render the real normalized GeoJSON over live tiles, and must not copy the canvas geometry. The PDF in `docs/design/` was re-exported on 2026-12-17 with the restyled basemap. No shared contract changes are requested.
-
-### Interactive prototype (2026-12-17)
-
-[docs/design/prototype/flight-map.html](../docs/design/prototype/flight-map.html) adds a single-file interactive prototype built with MapLibre GL JS and the OpenFreeMap Liberty style. See [docs/design/README.md](../docs/design/README.md) for how to run it. It uses prototype-only circular demo rules (Class C inner ring, Class C shelf, demo TFR), not the contract fixture, so the orchestrator should treat it as a visual and interaction reference only. It was checked by parsing the script and running the lookup against nine test points. It was not tested in a browser from this session, and live OpenFreeMap tiles could not load in the preview, so only the offline fallback map was available to review.
+The orchestrator accepted the visual export at `b09f482` and recorded the layout, copy, contrast, and scope decisions in the [design handoff](../docs/austin-map-design.md#implementation-decisions). Implementation and verification are tracked in the [flight map task](flight-map-design-implementation.md).

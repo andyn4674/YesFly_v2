@@ -1,0 +1,132 @@
+{
+  "coverage": {
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [-97.73, 30.15],
+          [-97.61, 30.15],
+          [-97.61, 30.24],
+          [-97.73, 30.24],
+          [-97.73, 30.15]
+        ]
+      ]
+    },
+    "sources": [
+      {
+        "id": "sample-airspace",
+        "name": "Synthetic sample airspace dataset"
+      }
+    ]
+  },
+  "restrictions": [
+    {
+      "id": "sample-zone-100",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-97.71, 30.165],
+            [-97.695, 30.165],
+            [-97.695, 30.225],
+            [-97.71, 30.225],
+            [-97.71, 30.165]
+          ]
+        ]
+      },
+      "ruleType": "altitude_limit",
+      "airspaceClass": "C",
+      "maxAltitudeFtAgl": 100,
+      "startsAt": null,
+      "endsAt": null,
+      "description": "Synthetic 100 ft AGL limit.",
+      "sources": [
+        {
+          "id": "sample-airspace-west-a",
+          "name": "Synthetic west sample cell A"
+        }
+      ]
+    },
+    {
+      "id": "sample-zone-100-b",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-97.695, 30.165],
+            [-97.67, 30.165],
+            [-97.67, 30.225],
+            [-97.695, 30.225],
+            [-97.695, 30.165]
+          ]
+        ]
+      },
+      "ruleType": "altitude_limit",
+      "airspaceClass": "C",
+      "maxAltitudeFtAgl": 100,
+      "startsAt": null,
+      "endsAt": null,
+      "description": "Synthetic 100 ft AGL limit.",
+      "sources": [
+        {
+          "id": "sample-airspace-west-b",
+          "name": "Synthetic west sample cell B"
+        }
+      ]
+    },
+    {
+      "id": "sample-zone-200",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-97.67, 30.165],
+            [-97.63, 30.165],
+            [-97.63, 30.225],
+            [-97.67, 30.225],
+            [-97.67, 30.165]
+          ]
+        ]
+      },
+      "ruleType": "altitude_limit",
+      "airspaceClass": "C",
+      "maxAltitudeFtAgl": 200,
+      "startsAt": null,
+      "endsAt": null,
+      "description": "Synthetic 200 ft AGL limit.",
+      "sources": [
+        {
+          "id": "sample-airspace-east",
+          "name": "Synthetic east sample cell"
+        }
+      ]
+    },
+    {
+      "id": "sample-zone-timed",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-97.685, 30.19],
+            [-97.645, 30.19],
+            [-97.645, 30.215],
+            [-97.685, 30.215],
+            [-97.685, 30.19]
+          ]
+        ]
+      },
+      "ruleType": "altitude_limit",
+      "airspaceClass": "C",
+      "maxAltitudeFtAgl": 50,
+      "startsAt": "2027-01-15T18:00:00Z",
+      "endsAt": "2027-01-15T20:00:00Z",
+      "description": "Synthetic timed 50 ft AGL limit.",
+      "sources": [
+        {
+          "id": "sample-timed",
+          "name": "Synthetic timed sample dataset"
+        }
+      ]
+    }
+  ]
+}
