@@ -1,6 +1,6 @@
 # Make parallel task assignment and PR verification safer
 
-- **Status:** In progress
+- **Status:** Ready for review
 - **Role:** Coder
 - **Owner:** Orchestrator
 - **Baseline commit:** `ada11cc`
@@ -10,7 +10,11 @@
 
 ## Acceptance criteria
 
-- [ ] Starting a task checks active worktrees for overlapping paths and duplicate Compose projects or ports before creating the worktree.
-- [ ] Two starters cannot claim the same resources while an assignment is in progress. Independent tasks start from their recorded commits.
-- [ ] The regression workflow cancels a superseded run for the same PR. Other PRs, main, manual and scheduled runs use separate groups.
-- [ ] The merge workflow requires PRs to be tested with the latest main and records the server-side rule or any blocker.
+- [x] Starting a task checks active worktrees for overlapping paths and duplicate Compose projects or ports before creating the worktree. Evidence: `python -m unittest discover -s tests/tasks -p test_start_task_worktree.py` checks branch-local claims and a live port.
+- [x] Two starters cannot claim the same resources while an assignment is in progress. Independent tasks start from their recorded commits. Evidence: `python -m unittest discover -s tests/tasks -p test_start_task_worktree.py` checks the held lock from a second process and checks out two independent assignments.
+- [x] The regression workflow cancels a superseded run for the same PR. Other PRs, main, manual and scheduled runs use separate groups. Evidence: `actionlint .github/workflows/regression.yml` passed. The group contains the event plus the PR number or run ID.
+- [x] The merge workflow requires PRs to be tested with the latest main and records the server-side rule or any blocker. Evidence: `GET /repos/andyn4674/YesFly_v2/rules/branches/main` reported strict required checks enabled with both existing contexts.
+
+## Implementation handoff
+
+The first three starter regressions failed before the command existed. All five starter cases and all 103 task-tooling tests passed after implementation. The task-log and port checks reported zero problems. Workflow lint passed using actionlint 1.7.12. GitHub ruleset 29867248 was verified directly. This is a tooling task without an app Compose assignment.

@@ -31,7 +31,7 @@ Coding tasks only:
   The commit that adds this task file is the child of the baseline, and the worktree starts there. A task file cannot name its own commit.
 - **Branch:** `<branch>`
 - **Worktree:** `.worktrees/<name>` beneath the project root
-- **Owned paths:** <paths this task may change, including this task log>
+- **Owned paths:** `<repository-relative path>`, `tasks/<short-name>.md`
 - **Compose project and port:** `<project name>`, `<host port>` (unique among open tasks; not 8080)
 
 ## Objective
@@ -68,6 +68,16 @@ Coding tasks only:
 ```
 
 Keep the section headings above exactly as written. Each role writes only to its own section so that edits from different roles do not collide.
+
+## Start parallel work
+
+Commit each Ready task before creating its worktree. Use the task's starting commit and the shared assignment command from the local clone:
+
+```text
+python scripts/start_task_worktree.py tasks/<short-name>.md <start-sha>
+```
+
+The starter holds a lock in the Git common directory while checking open tasks in registered worktrees and creating the checkout. It rejects overlapping owned paths and conflicting Compose projects or ports. If another assignment holds the lock, wait for its worktree to appear and retry. This coordinates chats sharing one clone. Use one orchestrator to coordinate shared paths and interface decisions across separate clones.
 
 ## Evidence rules
 
