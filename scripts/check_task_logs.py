@@ -1,7 +1,8 @@
 """Check task logs under tasks/ against the evidence rules in tasks/README.md.
 
-Checks form, not truth: it confirms a ticked box cites evidence and that cited
-SHAs exist. Reviewers and QA judge whether the evidence proves the criterion.
+Checks form, not truth: it confirms a ticked box cites evidence, that cited SHAs
+exist, and that cited tests (`path::Class::test`) exist in that file at the cited
+commit. Reviewers and QA judge whether the evidence proves the criterion.
 
 Usage:
   python scripts/check_task_logs.py [tasks_dir]            check the logs
@@ -31,6 +32,8 @@ STATUS_LINE = re.compile(r"^- \*\*Status:\*\*\s*(.+)$")
 BRANCH_LINE = re.compile(r"^- \*\*Branch")
 BOX = re.compile(r"^\s*- \[( |x|X)\]")
 SHA = re.compile(r"\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b")
+SHA_REF = re.compile(r"\b((?=[0-9a-f]*\d)[0-9a-f]{7,40})(~\d+)?")
+TEST_REF = re.compile(r"`([^`]*::[^`]*)`")
 VERDICT = re.compile(r"\*\*(Approved|Passed)\*\* for `?([0-9a-f]{7,40})")
 COMPOSE_LINE = re.compile(r"^- \*\*Compose project and port:\*\*\s*`([^`<>]+)`,\s*`(\d+)`")
 RESERVED_PORTS = {"8080"}  # compose.yaml default, also used by the regression workflow
@@ -51,7 +54,30 @@ def same_commit(a, b):
     return a.startswith(b) or b.startswith(a)
 
 
-def check_task(name, text, sha_exists):
+def evidence_sha(evidence):
+    """The commit a piece of evidence is read at: its last SHA without a ~N suffix, else HEAD."""
+    plain = [m.group(1) for m in SHA_REF.finditer(evidence) if not m.group(2)]
+    return plain[-1] if plain else "HEAD"
+
+
+def check_cited_tests(where, evidence, read_at):
+    """Each `path::Class::test` in the evidence must exist in that file at the cited commit."""
+    errors = []
+    sha = evidence_sha(evidence)
+    for ref in TEST_REF.findall(evidence):
+        path, *names = ref.split("::")
+        source = read_at(sha, path)
+        if source is None:
+            errors.append(f"{where}: evidence cites {path}, which does not exist at {sha}")
+            continue
+        for name in names:
+            bare = name.split("[")[0].strip()
+            if bare and not re.search(rf"\b{re.escape(bare)}\b", source):
+                errors.append(f"{where}: evidence cites {bare}, which is not found in {path} at {sha}")
+    return errors
+
+
+def check_task(name, text, sha_exists, read_at=None):
     errors = []
     status = None
     is_coding = False
@@ -90,6 +116,8 @@ def check_task(name, text, sha_exists):
                 for sha in cited:
                     if not sha_exists(sha):
                         errors.append(f"{where}: evidence cites {sha}, which is not a known commit")
+                if read_at is not None:
+                    errors += check_cited_tests(where, evidence, read_at)
 
         for kind, sha in VERDICT.findall(line):
             (approved if kind == "Approved" else passed).append(sha)
@@ -199,6 +227,14 @@ def git_sha_exists(sha):
     return result.returncode == 0
 
 
+def git_read_at(sha, path):
+    """File contents at a commit, or None if the commit or file is missing."""
+    result = subprocess.run(["git", "show", f"{sha}:{path}"], capture_output=True, check=False)
+    if result.returncode != 0:
+        return None
+    return result.stdout.decode("utf-8", errors="replace")
+
+
 def main(argv):
     args = argv[1:]
     paths = [a for a in args if not a.startswith("--")]
@@ -212,7 +248,7 @@ def main(argv):
     errors, statuses, compose = [], {}, {}
     for path in task_files:
         text = path.read_text(encoding="utf-8")
-        errors += check_task(f"{tasks_dir.as_posix()}/{path.name}", text, git_sha_exists)
+        errors += check_task(f"{tasks_dir.as_posix()}/{path.name}", text, git_sha_exists, git_read_at)
         for line in text.splitlines():
             match = STATUS_LINE.match(line)
             if match:

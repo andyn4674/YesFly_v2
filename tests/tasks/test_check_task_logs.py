@@ -211,6 +211,79 @@ class Main(unittest.TestCase):
         self.assertEqual(code, 0, out)
 
 
+class CitedTestsExist(unittest.TestCase):
+    FILE = "class A:\n    def test_a(self):\n        pass\n"
+
+    def reader(self, files):
+        calls = []
+
+        def read_at(sha, path):
+            calls.append((sha, path))
+            return files.get(path)
+
+        read_at.calls = calls
+        return read_at
+
+    def check(self, evidence, files=None, tick="x"):
+        read_at = self.reader({"tests/x.py": self.FILE} if files is None else files)
+        text = task(body=f"- [{tick}] Item. Evidence: {evidence}\n")
+        return c.check_task("t.md", text, known(SHA), read_at), read_at
+
+    def test_existing_class_and_test_pass_and_are_read_at_the_cited_sha(self):
+        errs, read_at = self.check("`tests/x.py::A::test_a` passes at `ef62f83`")
+        self.assertEqual(errs, [])
+        self.assertEqual(read_at.calls, [("ef62f83", "tests/x.py")])
+
+    def test_file_missing_at_the_sha_fails(self):
+        errs, _ = self.check("`tests/gone.py::A::test_a` passes at `ef62f83`")
+        self.assertEqual(len(errs), 1)
+        self.assertIn("tests/gone.py", errs[0])
+        self.assertIn("does not exist", errs[0])
+
+    def test_test_name_missing_from_the_file_fails(self):
+        errs, _ = self.check("`tests/x.py::A::test_b` passes at `ef62f83`")
+        self.assertEqual(len(errs), 1)
+        self.assertIn("test_b", errs[0])
+
+    def test_class_name_missing_from_the_file_fails(self):
+        errs, _ = self.check("`tests/x.py::B::test_a` passes at `ef62f83`")
+        self.assertEqual(len(errs), 1)
+        self.assertIn("B", errs[0])
+
+    def test_a_name_that_only_appears_inside_a_longer_word_does_not_count(self):
+        errs, _ = self.check("`tests/x.py::A::test` passes at `ef62f83`")
+        self.assertEqual(len(errs), 1)
+
+    def test_parametrised_suffix_is_ignored(self):
+        errs, _ = self.check("`tests/x.py::A::test_a[case1]` passes at `ef62f83`")
+        self.assertEqual(errs, [])
+
+    def test_the_last_sha_without_a_parent_suffix_is_used(self):
+        errs, read_at = self.check("`tests/x.py::A::test_a` fails at `ef62f83~1`, passes at `ef62f83`")
+        self.assertEqual(errs, [])
+        self.assertEqual(read_at.calls[0][0], "ef62f83")
+
+    def test_with_only_a_parent_sha_or_none_it_reads_head(self):
+        _, only_parent = self.check("`tests/x.py::A::test_a` fails at `ef62f83~1`")
+        self.assertEqual(only_parent.calls[0][0], "HEAD")
+        _, none = self.check("`tests/x.py::A::test_a`")
+        self.assertEqual(none.calls[0][0], "HEAD")
+
+    def test_commands_without_a_test_reference_are_not_read(self):
+        errs, read_at = self.check("`python -m unittest discover -s dryrun` passes at `ef62f83`")
+        self.assertEqual(errs, [])
+        self.assertEqual(read_at.calls, [])
+
+    def test_unticked_boxes_are_not_read(self):
+        errs, read_at = self.check("`tests/gone.py::A::t`", tick=" ")
+        self.assertEqual(errs, [])
+        self.assertEqual(read_at.calls, [])
+
+    def test_the_check_is_skipped_when_no_reader_is_given(self):
+        text = task(body="- [x] Item. Evidence: `tests/gone.py::A::t` at `ef62f83`\n")
+        self.assertEqual(c.check_task("t.md", text, known(SHA)), [])
+
+
 def compose_task(status, project, port):
     return task(status=status, body=f"- **Compose project and port:** `{project}`, `{port}`\n")
 

@@ -80,6 +80,7 @@ Work steps and acceptance criteria are checkboxes. The assigned agent ticks a bo
 
 - A ticked box needs `Evidence:` followed by a test name, a command in backticks, or a commit SHA of at least 7 characters. Keep it on one line.
 - Every cited SHA must exist in the repository. Write `<sha>~1` for the parent of a commit.
+- Cite a test as `path/to/test_file.py::Class::test_name`. The checker reads that file at the commit the evidence names and rejects the box if the file, class, or test is not there. It reads the last SHA on the line that has no `~N` suffix, or `HEAD` if there is none, so put the commit where the test passes last.
 - A task in `Ready for review`, `Ready for QA`, or `Complete` has no unticked boxes. Remove or reword an item that no longer applies, and say why in the handoff.
 - A coding task in `Ready for QA` has an `**Approved** for \`<sha>\`` line in the review handoff. A coding task in `Complete` also has a `**Passed** for \`<sha>\`` line for the same SHA, in the QA handoff.
 - Commits made after an approved SHA that change only `tasks/` do not restart review or QA. Anything else does. QA checks this with `git diff --quiet <approved-sha> HEAD -- . ':(exclude)tasks'`.
