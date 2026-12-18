@@ -99,7 +99,7 @@ python scripts/close_out.py            # dry run: lists what would be removed an
 python scripts/close_out.py --apply    # removes them
 ```
 
-It removes a worktree and its local branch only when the branch is reachable from `main`, the worktree is clean, and a task log naming the branch has Status `Complete`. It also stops the task's Compose project when Docker is installed. GitHub's "delete branch on merge" setting deletes the remote branch. The steps below are the manual version, for a branch the script keeps.
+It removes a worktree and its local branch only when the branch is reachable from `main`, the worktree is clean, and any task log naming the branch has Status `Complete`. A merged, clean branch that no log names, such as a chore branch, is removed too. With the repository's post-merge hook enabled (`git config core.hooksPath .githooks`), it runs `--apply` automatically after each merge or pull on `main`. It also stops the task's Compose project when Docker is installed. GitHub's "delete branch on merge" setting deletes the remote branch. The steps below are the manual version, for a branch the script keeps.
 
 1. Confirm the task's branch is reachable from the integration target: `git merge-base --is-ancestor <branch> <integration-branch>`.
 2. Confirm the worktree is clean: `git -C .worktrees/<name> status --porcelain` prints nothing.

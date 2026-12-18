@@ -3,7 +3,8 @@
 A local branch is removed only when all of these hold:
   - it is reachable from the base branch (default: main),
   - its worktree, if it has one, has no uncommitted changes,
-  - a task log under tasks/ names it in its Branch field and has Status Complete.
+  - if a task log under tasks/ names it in its Branch field, that log has Status Complete.
+A merged, clean branch that no task log names, such as a chore or docs branch, is removed too.
 Anything else is kept and the reason is printed. The branch you are on is never touched.
 
 Usage, from the base branch's checkout:
@@ -30,9 +31,7 @@ def decide(entry):
         reasons.append("not merged into the base branch")
     if entry["path"] and not entry["clean"]:
         reasons.append("worktree has uncommitted changes")
-    if entry["status"] is None:
-        reasons.append("no task log names this branch")
-    elif entry["status"] != "Complete":
+    if entry["status"] not in (None, "Complete"):
         reasons.append(f"task is {entry['status']}")
     return reasons
 

@@ -32,8 +32,11 @@ class Decide(unittest.TestCase):
     def test_a_branch_with_no_worktree_ignores_cleanliness(self):
         self.assertEqual(co.decide(entry(path=None, clean=False)), [])
 
-    def test_a_branch_with_no_task_log_is_kept(self):
-        self.assertIn("no task log", " ".join(co.decide(entry(status=None))))
+    def test_a_merged_clean_branch_with_no_task_log_is_removable(self):
+        self.assertEqual(co.decide(entry(status=None)), [])
+
+    def test_an_unmerged_branch_with_no_task_log_is_still_kept(self):
+        self.assertEqual(len(co.decide(entry(status=None, merged=False))), 1)
 
     def test_a_task_that_is_not_complete_is_kept(self):
         self.assertIn("In progress", " ".join(co.decide(entry(status="In progress"))))
@@ -49,7 +52,7 @@ def run(cwd, *args):
 LOG = "# Task: {n}\n\n- **Status:** {s}\n- **Role:** Coder\n- **Branch:** `{b}`\n\n## Work\n"
 
 
-class OnARealRepository(unittest.TestCase):
+class RepoHelpers:
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="closeout_"))
         self.addCleanup(lambda: shutil.rmtree(self.root, ignore_errors=True))
@@ -92,6 +95,8 @@ class OnARealRepository(unittest.TestCase):
     def branches(self):
         return set(run(self.repo, "branch", "--format=%(refname:short)").split())
 
+
+class OnARealRepository(RepoHelpers, unittest.TestCase):
     def test_dry_run_lists_but_changes_nothing(self):
         self.branch_with_worktree("feature/done", merge=True)
         self.log("done", "Complete", "feature/done")
@@ -125,11 +130,51 @@ class OnARealRepository(unittest.TestCase):
         self.assertIn("feature/done", self.branches())
         self.assertTrue((wt / "scratch.txt").exists())
 
+    def test_a_merged_branch_with_no_task_log_is_removed(self):
+        self.branch_with_worktree("chore/docs", merge=True)
+        self.commit("nothing to log")
+        self.run_main("--apply")
+        self.assertEqual(self.branches(), {"main"})
+
+    def test_an_unmerged_branch_with_no_task_log_is_kept(self):
+        self.branch_with_worktree("chore/wip", merge=False)
+        self.run_main("--apply")
+        self.assertIn("chore/wip", self.branches())
+
     def test_the_branch_you_are_on_is_never_removed(self):
         self.log("main", "Complete", "main")
         self.commit("logs")
         self.run_main("--apply")
         self.assertIn("main", self.branches())
+
+
+class PostMergeHook(RepoHelpers, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        hooks = Path(__file__).resolve().parents[2] / ".githooks"
+        run(self.repo, "config", "core.hooksPath", hooks.as_posix())
+        scripts = self.repo / "scripts"
+        scripts.mkdir()
+        for name in ("close_out.py", "check_task_logs.py"):
+            shutil.copy(Path(__file__).resolve().parents[2] / "scripts" / name, scripts / name)
+        self.commit("scripts")
+
+    def test_merging_into_main_removes_a_finished_branch(self):
+        wt = self.branch_with_worktree("feature/done", merge=False)
+        self.log("done", "Complete", "feature/done")
+        self.commit("logs")
+        run(self.repo, "merge", "-q", "--no-ff", "-m", "merge done", "feature/done")
+        self.assertEqual(self.branches(), {"main"})
+        self.assertFalse(wt.exists())
+
+    def test_merging_into_another_branch_removes_nothing(self):
+        wt = self.branch_with_worktree("feature/done", merge=False)
+        self.log("done", "Complete", "feature/done")
+        self.commit("logs")
+        run(self.repo, "checkout", "-q", "-b", "other")
+        run(self.repo, "merge", "-q", "--no-ff", "-m", "merge done", "feature/done")
+        self.assertIn("feature/done", self.branches())
+        self.assertTrue(wt.exists())
 
 
 if __name__ == "__main__":
