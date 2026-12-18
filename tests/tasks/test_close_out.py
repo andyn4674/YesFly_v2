@@ -177,5 +177,54 @@ class PostMergeHook(RepoHelpers, unittest.TestCase):
         self.assertTrue(wt.exists())
 
 
+class PrePushHook(unittest.TestCase):
+    GOOD = "# Task: x\n\n- **Status:** In progress\n- **Role:** Orchestrator\n\n## Work\n\n- [ ] open item\n"
+    BAD = GOOD.replace("In progress", "Ready for review")
+
+    def setUp(self):
+        root = Path(tempfile.mkdtemp(prefix="prepush_"))
+        self.addCleanup(lambda: shutil.rmtree(root, ignore_errors=True))
+        real = Path(__file__).resolve().parents[2]
+        self.remote = root / "remote.git"
+        run(root, "init", "-q", "--bare", "-b", "main", str(self.remote))
+        self.repo = root / "repo"
+        self.repo.mkdir()
+        run(self.repo, "init", "-q", "-b", "main")
+        for key, value in (("user.email", "t@example.com"), ("user.name", "T"), ("commit.gpgsign", "false")):
+            run(self.repo, "config", key, value)
+        run(self.repo, "config", "core.hooksPath", (real / ".githooks").as_posix())
+        run(self.repo, "remote", "add", "origin", str(self.remote))
+        (self.repo / "scripts").mkdir()
+        (self.repo / "tasks").mkdir()
+        for name in ("check_task_logs.py", "close_out.py"):
+            shutil.copy(real / "scripts" / name, self.repo / "scripts" / name)
+
+    def commit_log(self, text):
+        (self.repo / "tasks" / "a.md").write_text(text, encoding="utf-8")
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-q", "-m", "work")
+
+    def push(self, *refspec):
+        return subprocess.run(["git", "push", "-q", "origin", *refspec], cwd=self.repo, capture_output=True, text=True)
+
+    def test_valid_task_logs_allow_the_push(self):
+        self.commit_log(self.GOOD)
+        self.assertEqual(self.push("main").returncode, 0)
+
+    def test_an_invalid_task_log_blocks_the_push(self):
+        self.commit_log(self.BAD)
+        result = self.push("main")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unticked", result.stdout + result.stderr)
+        self.assertEqual(run(self.remote, "branch", "--list").strip(), "")
+
+    def test_deleting_a_remote_branch_is_never_blocked(self):
+        self.commit_log(self.GOOD)
+        run(self.repo, "branch", "scratch")
+        self.assertEqual(self.push("main", "scratch").returncode, 0)
+        self.commit_log(self.BAD)
+        self.assertEqual(self.push("--delete", "scratch").returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
