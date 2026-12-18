@@ -28,6 +28,7 @@ def check_flight(page, heading):
 
 
 def desktop_check(page, address):
+    page.route("https://tiles.openfreemap.org/styles/liberty", lambda route: route.abort())
     page.goto(address)
     expect(page.locator("#layers path")).to_have_count(4)
     expect(page.get_by_text("Demo data", exact=True)).to_have_count(2)
@@ -74,6 +75,7 @@ def desktop_check(page, address):
 
 
 def mobile_check(page, address):
+    page.route("https://tiles.openfreemap.org/styles/liberty", lambda route: route.abort())
     page.goto(address)
     expect(page.locator("#layers path")).to_have_count(4)
     page.locator("#map").tap()

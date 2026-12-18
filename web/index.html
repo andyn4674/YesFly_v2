@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Austin–Bergstrom Flight Map | YesFly</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css">
   <link rel="stylesheet" href="/map.css">
+  <script src="/vendor/maplibre/maplibre-gl.js" defer></script>
   <script src="/app.js" type="module"></script>
 </head>
 <body>
@@ -21,10 +23,12 @@
         <div>
           <h1 id="map-title">Austin–Bergstrom</h1>
           <p id="map-help">Select a point on the map to place or move your pin.</p>
+          <p id="basemap-note" hidden>Synthetic layers · demo data</p>
         </div>
         <span class="badge">Demo data</span>
       </header>
       <div class="map-stage">
+        <div id="basemap" aria-label="Interactive Austin flight map" aria-hidden="true"></div>
         <svg id="map" viewBox="0 0 800 600" role="img" aria-label="Austin–Bergstrom synthetic coverage and restriction map" aria-describedby="map-help">
           <defs>
             <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
@@ -49,8 +53,16 @@
           <text x="754" y="43" class="north-mark" text-anchor="middle">N ↑</text>
         </svg>
         <div id="layer-status" class="layer-status" role="status">Loading demo map layers…</div>
+        <p id="basemap-status" class="basemap-status" role="status" hidden>Basemap unavailable. Showing demo layers on the grid.</p>
       </div>
-      <button class="secondary layers-toggle" id="layers-toggle" type="button" aria-expanded="false" aria-controls="map-key">Layers</button>
+      <div class="map-controls">
+        <button class="secondary layers-toggle" id="layers-toggle" type="button" aria-expanded="false" aria-controls="map-key">Layers</button>
+        <div class="map-camera" id="map-camera" hidden>
+          <button class="secondary" id="zoom-in" type="button" aria-label="Zoom in">+</button>
+          <button class="secondary" id="zoom-out" type="button" aria-label="Zoom out">−</button>
+          <button class="secondary" id="reset-map" type="button" aria-label="Reset to Austin">Reset</button>
+        </div>
+      </div>
       <div class="map-key" id="map-key">
         <h2>Map legend</h2>
         <ul id="legend"></ul>
