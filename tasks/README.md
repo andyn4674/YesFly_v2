@@ -77,7 +77,7 @@ Commit each Ready task before creating its worktree. Use the task's starting com
 python scripts/start_task_worktree.py tasks/<short-name>.md <start-sha>
 ```
 
-The starter holds a lock in the Git common directory while checking open tasks in registered worktrees and creating the checkout. It rejects overlapping owned paths and conflicting Compose projects or ports. If another assignment holds the lock, wait for its worktree to appear and retry. This coordinates chats sharing one clone. Use one orchestrator to coordinate shared paths and interface decisions across separate clones.
+The starter holds a lock in the Git common directory while checking task assignments in registered worktrees and creating the checkout. It rejects overlapping owned paths and conflicting Compose projects or ports. Claims stay in place until the worktree is closed out, including while its PR awaits merge. Restore or close out an unavailable registered worktree before assigning another task. If another assignment holds the lock, wait for its worktree to appear and retry. This coordinates chats sharing one clone. Use one orchestrator to coordinate shared paths and interface decisions across separate clones.
 
 ## Evidence rules
 

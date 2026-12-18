@@ -45,6 +45,9 @@ class Task:
         compose = parse_compose(text)
         if "Compose project and port" in fields and not compose:
             raise ValueError("Write the Compose project and numeric port in separate backticks")
+        if compose:
+            project, port = compose
+            compose = project, str(int(port))
         return cls(
             branch[0] if branch else "",
             parse_status(fields.get("Status", "")),
@@ -76,20 +79,25 @@ def assignment_lock(common_dir):
 
 def worktrees():
     for record in git("worktree", "list", "--porcelain", "-z").split("\0\0"):
-        fields = dict(line.split(" ", 1) for line in record.split("\0") if " " in line)
+        fields = {line.partition(" ")[0]: line.partition(" ")[2] for line in record.split("\0") if line}
         if "worktree" in fields:
-            yield Path(fields["worktree"]), fields.get("branch", "").removeprefix("refs/heads/")
+            branch = fields.get("branch", "").removeprefix("refs/heads/")
+            yield Path(fields["worktree"]), branch, "prunable" in fields
 
 
-def active_tasks(trees):
-    for worktree, branch in trees:
-        if branch:
-            for path in (worktree / "tasks").glob("*.md"):
-                if path.name == "README.md":
-                    continue
-                task = Task.read(path.read_text(encoding="utf-8"))
-                if task.branch == branch and task.status != "Complete":
-                    yield task
+def registered_tasks(trees):
+    for worktree, branch, prunable in trees:
+        if not branch:
+            continue
+        if prunable or not worktree.is_dir():
+            raise ValueError(f"Registered worktree for {branch} is unavailable at {worktree}. Restore it or close it out first.")
+        for path in (worktree / "tasks").glob("*.md"):
+            if path.name == "README.md":
+                continue
+            task = Task.read(path.read_text(encoding="utf-8"))
+            # A task can be Complete while its PR is still waiting to merge.
+            if task.branch == branch:
+                yield task
 
 
 def check_claim(candidate, active):
@@ -136,7 +144,7 @@ def start_task(task_file, revision):
         worktree_dir = (root / ".worktrees").resolve()
         if not worktree_dir.is_relative_to(root) or not target.is_relative_to(worktree_dir) or target == worktree_dir:
             raise ValueError("The resolved worktree path must stay under the repository's .worktrees directory")
-        check_claim(candidate, active_tasks(trees))
+        check_claim(candidate, registered_tasks(trees))
         git("worktree", "add", "-b", candidate.branch, str(target), start)
     print(f"{candidate.branch} at {start} in {target}")
 

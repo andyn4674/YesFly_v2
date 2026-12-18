@@ -18,3 +18,11 @@
 ## Implementation handoff
 
 The first three starter regressions failed before the command existed. All five starter cases and all 103 task-tooling tests passed after implementation. The task-log and port checks reported zero problems. Workflow lint passed using actionlint 1.7.12. GitHub ruleset 29867248 was verified directly. This is a tooling task without an app Compose assignment.
+
+## Review handoff
+
+**Changes requested** on `fc1d123693f8e2bba1badc79ff660ad5f9cfea57`. The starter released a completed claim before worktree close-out, skipped an unavailable registered worktree, and compared port spellings without normalization.
+
+## Follow-up implementation
+
+Three new regressions reproduced the review findings before the fix. Claims now survive until close-out, an unavailable registered worktree stops assignment, and ports are compared by numeric value. All eight starter tests and all 106 task-tooling tests passed.

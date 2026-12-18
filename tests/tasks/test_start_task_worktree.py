@@ -96,6 +96,47 @@ class TaskWorktreeTests(unittest.TestCase):
         for name, sha in (("map", first), ("api", second)):
             self.assertEqual(self.git("-C", f".worktrees/{name}", "rev-parse", "HEAD").strip(), sha)
 
+    def test_completed_worktree_keeps_its_paths_until_close_out(self):
+        first = self.task("map", "web/")
+        second = self.task("ui", "web/map.js")
+        self.assertEqual(self.start("map", first).returncode, 0)
+        log = self.repo / ".worktrees/map/tasks/map.md"
+        log.write_text(log.read_text(encoding="utf-8").replace("**Status:** Ready", "**Status:** Complete"),
+                       encoding="utf-8")
+        rejected = self.start("ui", second)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn("feature/map", rejected.stderr)
+
+    def test_unavailable_registered_worktree_blocks_new_assignments(self):
+        first = self.task("map", "web/")
+        second = self.task("api", "yesfly/")
+        self.assertEqual(self.start("map", first).returncode, 0)
+        original = (self.repo / ".worktrees/map").resolve()
+        relocated = (self.repo / ".worktrees/relocated").resolve()
+        self.assertTrue(original.is_relative_to(self.repo.resolve()))
+        self.assertTrue(relocated.is_relative_to(self.repo.resolve()))
+        original.rename(relocated)
+        rejected = self.start("api", second)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn("Registered worktree for feature/map is unavailable", rejected.stderr)
+
+    def test_leading_zero_cannot_bypass_port_claim_or_reservation(self):
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        first = self.task("map", "web/", "yesfly-map", port)
+        second = self.task("api", "yesfly/", "yesfly-api", f"0{port}")
+        reserved = self.task("data", "data/", "yesfly-data", "08080")
+        self.assertEqual(self.start("map", first).returncode, 0)
+        with self.subTest(case="duplicate"):
+            rejected = self.start("api", second)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn(f"Host port {port} is claimed", rejected.stderr)
+        with self.subTest(case="reserved"):
+            rejected = self.start("data", reserved)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("Host port 8080 is reserved", rejected.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
