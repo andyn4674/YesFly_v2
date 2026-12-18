@@ -1,6 +1,6 @@
 # Make parallel task assignment and PR verification safer
 
-- **Status:** Ready for review
+- **Status:** Complete
 - **Role:** Coder
 - **Owner:** Orchestrator
 - **Baseline commit:** `ada11cc`
@@ -40,3 +40,7 @@ The orchestrator accepted the verified tooling change. GitHub enforces the lates
 The first push was blocked by the existing pre-push hook. Its Git environment leaked into tests that create scratch repositories, altering local Git metadata. The local main and task branch were restored to their verified commits, the prior hooks path and identity were restored, and only test-created registrations and refs were removed. A scratch-only regression reproduced the inherited-environment failure before the hook was corrected.
 
 The hook now clears the Git-local environment in the test subprocess. All 107 tooling tests passed after the fix, including the local push from a disposable worktree with Git environment variables set. Port and task-log checks reported zero problems, and workflow lint passed again.
+
+**Approved** for `14da6a092d940db78a6f3bdbcc53d228e9451c3c`. Review confirmed the hook clears Git variables in the test subprocess and the regression pushes only to a disposable local repository.
+
+**Passed** for `14da6a092d940db78a6f3bdbcc53d228e9451c3c`. Independent QA verified the exact checkout, all 107 tooling tests, and zero task-log or port problems. The new regression passed on an archive of the approved commit and reproduced the Git environment leak with the previous hook.
