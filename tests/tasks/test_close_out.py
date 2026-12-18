@@ -1,0 +1,136 @@
+import contextlib
+import io
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+
+import close_out as co  # noqa: E402
+
+
+def entry(**over):
+    base = {"branch": "feature/x", "path": ".worktrees/x", "merged": True, "clean": True, "status": "Complete"}
+    base.update(over)
+    return base
+
+
+class Decide(unittest.TestCase):
+    def test_a_merged_clean_complete_branch_is_removable(self):
+        self.assertEqual(co.decide(entry()), [])
+
+    def test_an_unmerged_branch_is_kept(self):
+        self.assertIn("not merged", " ".join(co.decide(entry(merged=False))))
+
+    def test_a_dirty_worktree_is_kept(self):
+        self.assertIn("uncommitted", " ".join(co.decide(entry(clean=False))))
+
+    def test_a_branch_with_no_worktree_ignores_cleanliness(self):
+        self.assertEqual(co.decide(entry(path=None, clean=False)), [])
+
+    def test_a_branch_with_no_task_log_is_kept(self):
+        self.assertIn("no task log", " ".join(co.decide(entry(status=None))))
+
+    def test_a_task_that_is_not_complete_is_kept(self):
+        self.assertIn("In progress", " ".join(co.decide(entry(status="In progress"))))
+
+    def test_every_reason_is_reported(self):
+        self.assertEqual(len(co.decide(entry(merged=False, clean=False, status="Ready"))), 3)
+
+
+def run(cwd, *args):
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout
+
+
+LOG = "# Task: {n}\n\n- **Status:** {s}\n- **Role:** Coder\n- **Branch:** `{b}`\n\n## Work\n"
+
+
+class OnARealRepository(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="closeout_"))
+        self.addCleanup(lambda: shutil.rmtree(self.root, ignore_errors=True))
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        run(self.repo, "init", "-q", "-b", "main")
+        run(self.repo, "config", "user.email", "t@example.com")
+        run(self.repo, "config", "user.name", "T")
+        run(self.repo, "config", "commit.gpgsign", "false")
+        (self.repo / "tasks").mkdir()
+        self.commit("base")
+
+    def commit(self, message):
+        run(self.repo, "add", "-A")
+        run(self.repo, "commit", "-q", "--allow-empty", "-m", message)
+
+    def log(self, name, status, branch):
+        (self.repo / "tasks" / f"{name}.md").write_text(LOG.format(n=name, s=status, b=branch), encoding="utf-8")
+
+    def branch_with_worktree(self, name, merge):
+        run(self.repo, "worktree", "add", "-q", "-b", name, f".worktrees/{name}", "main")
+        wt = self.repo / ".worktrees" / name
+        (wt / (name.replace("/", "_") + ".txt")).write_text("x", encoding="utf-8")
+        run(wt, "add", "-A")
+        run(wt, "commit", "-q", "-m", name)
+        if merge:
+            run(self.repo, "merge", "-q", "--no-ff", "-m", f"merge {name}", name)
+        return wt
+
+    def run_main(self, *args):
+        old = os.getcwd()
+        os.chdir(self.repo)
+        self.addCleanup(lambda: os.chdir(old))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = co.main(["close_out.py", *args])
+        os.chdir(old)
+        return code, out.getvalue()
+
+    def branches(self):
+        return set(run(self.repo, "branch", "--format=%(refname:short)").split())
+
+    def test_dry_run_lists_but_changes_nothing(self):
+        self.branch_with_worktree("feature/done", merge=True)
+        self.log("done", "Complete", "feature/done")
+        self.commit("logs")
+        code, out = self.run_main()
+        self.assertEqual(code, 0)
+        self.assertIn("feature/done", out)
+        self.assertIn("would remove", out)
+        self.assertIn("feature/done", self.branches())
+        self.assertTrue((self.repo / ".worktrees" / "feature" / "done").exists())
+
+    def test_apply_removes_the_worktree_and_branch_but_keeps_the_rest(self):
+        self.branch_with_worktree("feature/done", merge=True)
+        self.branch_with_worktree("feature/open", merge=False)
+        self.log("done", "Complete", "feature/done")
+        self.log("open", "In progress", "feature/open")
+        self.commit("logs")
+        code, out = self.run_main("--apply")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.branches(), {"main", "feature/open"})
+        self.assertFalse((self.repo / ".worktrees" / "feature" / "done").exists())
+        self.assertTrue((self.repo / ".worktrees" / "feature" / "open").exists())
+        self.assertIn("kept", out)
+
+    def test_a_dirty_worktree_is_never_removed(self):
+        wt = self.branch_with_worktree("feature/done", merge=True)
+        self.log("done", "Complete", "feature/done")
+        self.commit("logs")
+        (wt / "scratch.txt").write_text("unsaved", encoding="utf-8")
+        self.run_main("--apply")
+        self.assertIn("feature/done", self.branches())
+        self.assertTrue((wt / "scratch.txt").exists())
+
+    def test_the_branch_you_are_on_is_never_removed(self):
+        self.log("main", "Complete", "main")
+        self.commit("logs")
+        self.run_main("--apply")
+        self.assertIn("main", self.branches())
+
+
+if __name__ == "__main__":
+    unittest.main()
