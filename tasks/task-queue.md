@@ -1,6 +1,6 @@
 # Task: Generate the assignment queue and agent briefs
 
-- **Status:** Ready for QA
+- **Status:** Complete
 - **Role:** Coder
 - **Owner:** Codex
 - **Dependencies:** `tasks/parallel-workflow.md`
@@ -95,8 +95,35 @@ Not run: the hosted task-log job (needs the PR) and actionlint (the workflow is 
 
 ## QA handoff
 
-Pending.
+**Passed** for `3f3c160db47024fc0a1d09bdccb55a55942a709f`
+
+- Tested SHA: `3f3c160db47024fc0a1d09bdccb55a55942a709f`. Checked-out SHA: `96d8b91b55e0d449de48c4189606d9fffc0cfc1e` (tasks-only commits after it).
+- Scope check: `git diff --quiet 3f3c160db47024fc0a1d09bdccb55a55942a709f HEAD -- . ':(exclude)tasks'` exits 0.
+- Compose: skipped. This task assigns no Compose project.
+
+Commands and results (run by QA from the worktree):
+- `python -m unittest discover -s tests/tasks -p test_task_queue.py -v`: 7 tests, all OK.
+- `python -m unittest discover -s tests/tasks`: 114 tests, OK.
+- `python scripts/check_task_logs.py`: 0 problems in 11 task log(s).
+- `python scripts/task_queue.py`: `tasks/task-queue.md` is Ready for QA with `QA 3f3c160db47024fc0a1d09bdccb55a55942a709f`. `tasks/flight-map-feedback.md` is Ready, next step Start.
+- `python scripts/task_queue.py --worktrees`: same output as above.
+- `python scripts/task_queue.py --brief tasks/task-queue.md`: the brief names the worktree, baseline `110b9c290028c94eea273d6c14271338779e0e0c`, assignment `b4911b61a5c8fad957e0a02b271279eb36068610`, the implementation SHA `3f3c160db47024fc0a1d09bdccb55a55942a709f`, and all three criteria.
+- `python scripts/task_queue.py --brief 'tasks\task-queue.md'`: same brief, exit 0.
+- Before state: `git archive 3fe2c17` extracted into an empty scratch directory, with `scripts/task_queue.py` from `400937e` added. `python -I -m unittest discover -s tests/tasks -p test_task_queue.py -v` gives 3 failures: `test_a_plain_task_path_in_dependencies_still_makes_the_task_wait`, `test_a_windows_style_task_path_selects_the_brief` with `tasks\component.md`, and the same test with `.\tasks\component.md`. The other 4 tests pass there, as expected.
+- `.github/workflows/task-logs.yml`: "Publish the task queue" (`python scripts/task_queue.py >> "$GITHUB_STEP_SUMMARY"`) follows "Publish the task index" (`check_task_logs.py --index >> "$GITHUB_STEP_SUMMARY"`).
+
+Criteria:
+- Criterion 1 (queue states, handoffs, dependencies): verified by the passing tests above and the real-log queue output.
+- Criterion 2 (worktree view and brief): verified by the `--worktrees` and `--brief` output and the passing tests.
+- Criterion 3 (Actions summary publishes the queue): verified by the workflow inspection and its passing test.
+
+Not run or not verified:
+- The hosted task-log job on the PR (needs the PR).
+- actionlint (not run; the workflow is unchanged since `400937e`).
+- Before states for the original three criteria at `4867012~0` were not rerun. They belong to the earlier `400937e` review, not this follow-up.
+
+Issues: none found on `3f3c160`.
 
 ## Integration handoff
 
-Pending.
+The orchestrator accepted `3f3c160db47024fc0a1d09bdccb55a55942a709f`, which has a recorded `Approved` and `Passed` for the same SHA. Commits after it change only `tasks/`. The hosted `task-logs` and `regression` checks pass on the PR, and the task-log job runs the new "Publish the task queue" step. The change merges to `main` after the human approves the PR. Review findings 3 and 4 on `400937e` are deferred follow-ups: a quoted old verdict at the start of a line can win as the latest, and with `--worktrees` a merged but unclosed worktree's log overrides the main copy.
