@@ -239,7 +239,9 @@ class CitedTestsExist(unittest.TestCase):
         read_at.calls = calls
         return read_at
 
-    def check(self, evidence, files=None, tick="x"):
+    def check(self, evidence, files=None, tick="x", before=True):
+        if before:
+            evidence += " It fails at `ef62f83~1`."
         read_at = self.reader({"tests/x.py": self.FILE} if files is None else files)
         text = task(body=f"- [{tick}] Item. Evidence: {evidence}\n")
         return c.check_task("t.md", text, known(SHA), read_at), read_at
@@ -268,6 +270,19 @@ class CitedTestsExist(unittest.TestCase):
     def test_a_name_that_only_appears_inside_a_longer_word_does_not_count(self):
         errs, _ = self.check("`tests/x.py::A::test` passes at `ef62f83`")
         self.assertEqual(len(errs), 1)
+
+    def test_a_cited_test_without_a_before_state_fails(self):
+        errs, _ = self.check("`tests/x.py::A::test_a` passes at `ef62f83`", before=False)
+        self.assertEqual(len(errs), 1)
+        self.assertIn("before", errs[0])
+
+    def test_a_cited_test_with_a_before_state_passes(self):
+        errs, _ = self.check("`tests/x.py::A::test_a` fails at `ef62f83~1`, passes at `ef62f83`", before=False)
+        self.assertEqual(errs, [])
+
+    def test_evidence_without_a_cited_test_needs_no_before_state(self):
+        errs, _ = self.check("`python -m unittest` passes at `ef62f83`", before=False)
+        self.assertEqual(errs, [])
 
     def test_parametrised_suffix_is_ignored(self):
         errs, _ = self.check("`tests/x.py::A::test_a[case1]` passes at `ef62f83`")

@@ -2,7 +2,8 @@
 
 Checks form, not truth: it confirms a ticked box cites evidence, that cited SHAs
 exist, and that cited tests (`path::Class::test`) exist in that file at the cited
-commit. Reviewers and QA judge whether the evidence proves the criterion.
+commit, and that each cited test also names a before state (`<sha>~N`) where it
+failed. Reviewers and QA judge whether the evidence proves the criterion.
 
 Usage:
   python scripts/check_task_logs.py [tasks_dir]            check the logs
@@ -64,7 +65,10 @@ def check_cited_tests(where, evidence, read_at):
     """Each `path::Class::test` in the evidence must exist in that file at the cited commit."""
     errors = []
     sha = evidence_sha(evidence)
-    for ref in TEST_REF.findall(evidence):
+    refs = TEST_REF.findall(evidence)
+    if refs and not any(m.group(2) for m in SHA_REF.finditer(evidence)):
+        errors.append(f"{where}: evidence cites a test but no before state; add where it fails, such as `<sha>~1`")
+    for ref in refs:
         path, *names = ref.split("::")
         source = read_at(sha, path)
         if source is None:
