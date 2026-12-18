@@ -1,18 +1,12 @@
 name: Task log checks
 
+# No path filters: this check is required on main, and a required check that
+# a filter skips stays pending forever. The job takes seconds.
 on:
   pull_request:
     branches: [main]
-    paths:
-      - 'tasks/**'
-      - 'scripts/check_task_logs.py'
-      - 'tests/tasks/**'
   push:
     branches: [main]
-    paths:
-      - 'tasks/**'
-      - 'scripts/check_task_logs.py'
-      - 'tests/tasks/**'
   workflow_dispatch:
 
 permissions:
