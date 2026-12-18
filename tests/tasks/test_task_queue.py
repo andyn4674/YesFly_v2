@@ -185,6 +185,31 @@ class TaskQueueTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Approval is missing", result.stdout)
 
+    def test_a_plain_task_path_in_dependencies_still_makes_the_task_wait(self):
+        self.write_task("design", "# Design\n- **Status:** In progress\n")
+        self.write_task("map", """
+            # Map
+            - **Status:** Ready
+            - **Dependencies:** tasks/design.md, docs/tasks/other.md and tasks/absent.md
+        """)
+        result = self.command()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("`tasks/design.md` (In progress)", result.stdout)
+        self.assertIn("`tasks/absent.md` (missing)", result.stdout)
+        self.assertNotIn("other.md", result.stdout)
+
+    def test_a_windows_style_task_path_selects_the_brief(self):
+        self.write_task("component", """
+            # Component
+            - **Status:** Ready
+            - **Role:** Coder
+        """)
+        for spelling in ("tasks\\component.md", ".\\tasks\\component.md"):
+            with self.subTest(spelling=spelling):
+                result = self.command("--brief", spelling)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("Coder brief for tasks/component.md", result.stdout)
+
     def test_task_log_workflow_publishes_the_queue_after_the_index(self):
         workflow = (SCRIPT.parents[1] / ".github/workflows/task-logs.yml").read_text(encoding="utf-8")
         index = workflow.index("check_task_logs.py --index")
