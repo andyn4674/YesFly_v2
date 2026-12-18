@@ -1,19 +1,22 @@
 """Check task logs under tasks/ against the evidence rules in tasks/README.md.
 
 Checks form, not truth: it confirms a ticked box cites evidence, that cited SHAs
-exist, and that cited tests (`path::Class::test`) exist in that file at the cited
-commit, and that each cited test also names a before state (`<sha>~N`) where it
-failed. Reviewers and QA judge whether the evidence proves the criterion.
+exist, that cited tests (`path::Class::test`) are defined with def or class in that
+file at the cited commit, and that each cited test also names a before state
+(`<sha>~N`) where it failed. Reviewers and QA judge whether the evidence proves the criterion.
 
 Usage:
   python scripts/check_task_logs.py [tasks_dir]            check the logs
   python scripts/check_task_logs.py --index [tasks_dir]    print the task index
+  python scripts/check_task_logs.py --check-ports [tasks_dir]
+                                                           also report open tasks' ports already in use
 
 The index is generated from the task logs on demand and is not stored, so it
 cannot drift from them or conflict between branches.
 """
 
 import re
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -76,7 +79,8 @@ def check_cited_tests(where, evidence, read_at):
             continue
         for name in names:
             bare = name.split("[")[0].strip()
-            if bare and not re.search(rf"\b{re.escape(bare)}\b", source):
+            defined = rf"^\s*(?:async\s+)?(?:def|class)\s+{re.escape(bare)}\b"
+            if bare and not re.search(defined, source, re.M):
                 errors.append(f"{where}: evidence cites {bare}, which is not found in {path} at {sha}")
     return errors
 
@@ -177,6 +181,22 @@ def check_compose(found):
     return errors
 
 
+def port_is_free(port):
+    """True if nothing is listening on the port on this machine."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(0.5)
+        return probe.connect_ex(("127.0.0.1", int(port))) != 0
+
+
+def check_ports(found, is_free):
+    """Report host ports of open tasks that something is already using. Opt-in: a task's own running stack uses its port."""
+    return [
+        f"{name}: host port {port} is already in use on this machine"
+        for name, (status, _, port) in sorted(found.items())
+        if status != "Complete" and not is_free(port)
+    ]
+
+
 def index_row(name, text):
     """One Markdown table row for a task log, read from its header fields."""
     title = name
@@ -262,6 +282,8 @@ def main(argv):
         if resources and path.name in statuses:
             compose[path.name] = (statuses[path.name], *resources)
     errors += check_compose(compose)
+    if "--check-ports" in args:
+        errors += check_ports(compose, port_is_free)
 
     for error in errors:
         print(error)
