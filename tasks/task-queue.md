@@ -1,6 +1,6 @@
 # Task: Generate the assignment queue and agent briefs
 
-- **Status:** Ready for QA
+- **Status:** Ready for review
 - **Role:** Coder
 - **Owner:** Codex
 - **Dependencies:** `tasks/parallel-workflow.md`
@@ -40,6 +40,17 @@ Checks run:
 Not run: the hosted task-log job (needs the PR). The `--worktrees` view was exercised against real worktrees but only in a test and against this checkout. The coder continued unfinished work from an earlier Codex session. The reviewer should read `scripts/task_queue.py` fresh, because its logic was written before this session.
 
 Open issue: `AGENTS.md` is listed in the owned paths but needed no change.
+
+### Follow-up implementation
+
+**Implementation SHA:** `3f3c160db47024fc0a1d09bdccb55a55942a709f`. It fixes review findings 1 and 2 on `400937e`. Findings 3 and 4 are deferred as follow-ups.
+
+- A plain `tasks/<name>.md` path in `Dependencies` now makes a task wait (`PLAIN_TASK_REF`). A path inside a longer one, such as `docs/tasks/other.md`, is ignored.
+- `--brief` accepts `tasks
+ame.md` and `.	asks
+ame.md`.
+
+Before state `3fe2c17`, which holds only the two new tests: `test_a_plain_task_path_in_dependencies_still_makes_the_task_wait` failed, and `test_a_windows_style_task_path_selects_the_brief` failed for both spellings ("Unknown task"). After `3f3c160`: all 7 task-queue tests pass, all 114 tooling tests pass, and the task-log checker reports 0 problems. Not run: actionlint (the workflow is unchanged) and the hosted job. The approval below covers `400937e` only. This SHA needs a fresh review and QA.
 
 ## Review handoff
 
