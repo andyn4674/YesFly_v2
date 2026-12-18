@@ -119,28 +119,139 @@ class VerdictGate(unittest.TestCase):
         self.assertEqual(c.check_task("t.md", task(status="Complete"), known(SHA)), [])
 
 
-class Index(unittest.TestCase):
-    INDEX = (
-        "| Task | Role | Status | Branch |\n| --- | --- | --- | --- |\n"
-        "| [alpha](alpha.md) | Coder | Complete | `b` |\n"
-        "| [beta](beta.md) | Coder | Ready | n/a |\n"
-    )
+def indexed(text, name="t.md"):
+    return c.index_row(name, text)
 
-    def test_matching_index_passes(self):
-        self.assertEqual(c.check_index(self.INDEX, {"alpha.md": "Complete", "beta.md": "Ready"}), [])
 
-    def test_status_drift_fails(self):
-        errs = c.check_index(self.INDEX, {"alpha.md": "In progress", "beta.md": "Ready"})
+class GeneratedIndex(unittest.TestCase):
+    def test_row_uses_title_status_role_branch_and_last_passed_sha(self):
+        body = f"**Passed** for `{OTHER}`\n**Passed** for `{SHA}`\n"
+        row = indexed(task(status="Complete", body=body).replace("# Task: Example", "# Task: Build the thing"))
+        self.assertEqual(
+            row,
+            "| [Build the thing](t.md) | Coder \u2014 API | Complete | `feature/x` | `ef62f83` |",
+        )
+
+    def test_title_drops_the_task_prefix_only(self):
+        self.assertIn("[Austin demo map design](t.md)", indexed("# Austin demo map design\n\n- **Status:** Complete\n"))
+        self.assertIn("[Do it](t.md)", indexed("# Task: Do it\n\n- **Status:** Ready\n"))
+
+    def test_role_falls_back_to_owner(self):
+        text = "# T\n\n- **Status:** Ready\n- **Owner:** Orchestrator\n"
+        self.assertIn("| Orchestrator |", indexed(text))
+
+    def test_combined_branch_and_worktree_line_gives_the_branch(self):
+        text = "# T\n\n- **Status:** Complete\n- **Branch and worktree:** `feature/y`, `.worktrees/y`\n"
+        self.assertIn("| `feature/y` |", indexed(text))
+
+    def test_missing_branch_and_verdict_show_n_a(self):
+        row = indexed("# T\n\n- **Status:** Ready\n- **Role:** Designer\n")
+        self.assertTrue(row.endswith("| Designer | Ready | n/a | n/a |"), row)
+
+    def test_only_the_first_status_line_counts(self):
+        text = "# T\n\n- **Status:** Complete\n- **Status:** Ready for review. Reopened.\n"
+        self.assertIn("| Complete |", indexed(text))
+
+    def test_fields_below_the_first_section_heading_are_ignored(self):
+        text = "# T\n\n- **Status:** Complete\n\n## Later\n\n- **Branch:** `late`\n- **Role:** Late role\n"
+        row = indexed(text)
+        self.assertNotIn("late", row)
+        self.assertIn("| n/a | Complete | n/a | n/a |", row)
+
+    def test_fenced_examples_are_ignored(self):
+        text = "# T\n\n- **Status:** Ready\n```\n- **Branch:** `fake`\n**Passed** for `%s`\n```\n" % SHA
+        row = indexed(text)
+        self.assertNotIn("fake", row)
+        self.assertNotIn(SHA[:7], row)
+
+    def test_unrecognised_status_is_shown_not_hidden(self):
+        self.assertIn("| ? |", indexed("# T\n\n- **Status:** Done-ish\n"))
+
+    def test_table_has_header_and_one_row_per_task_in_name_order(self):
+        table = c.render_index([("b.md", task(status="Ready")), ("a.md", task(status="Complete"))])
+        lines = table.splitlines()
+        self.assertEqual(lines[0], "| Task | Role | Status | Branch | Verified SHA |")
+        self.assertEqual(lines[1], "| --- | --- | --- | --- | --- |")
+        self.assertIn("(a.md)", lines[2])
+        self.assertIn("(b.md)", lines[3])
+        self.assertEqual(len(lines), 4)
+
+
+class Main(unittest.TestCase):
+    def run_main(self, args):
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = c.main(["check_task_logs.py", *args])
+        return code, out.getvalue()
+
+    def make_dir(self, files):
+        import shutil
+        import tempfile
+        d = Path(tempfile.mkdtemp(prefix="tasklogs_"))
+        self.addCleanup(lambda: shutil.rmtree(d, ignore_errors=True))
+        for name, text in files.items():
+            (d / name).write_text(text, encoding="utf-8")
+        return d
+
+    def test_index_flag_prints_the_table_and_exits_zero(self):
+        d = self.make_dir({"a.md": task(status="Ready", branch=False)})
+        code, out = self.run_main(["--index", str(d)])
+        self.assertEqual(code, 0)
+        self.assertIn("| Task | Role | Status | Branch | Verified SHA |", out)
+        self.assertIn("(a.md)", out)
+
+    def test_no_stored_index_is_required_or_checked(self):
+        d = self.make_dir({"a.md": task(status="Ready", branch=False)})
+        code, out = self.run_main([str(d)])
+        self.assertEqual(code, 0, out)
+        (d / "README.md").write_text("| [a](a.md) | R | Complete | n/a | n/a |\n", encoding="utf-8")
+        code, out = self.run_main([str(d)])
+        self.assertEqual(code, 0, out)
+
+
+def compose_task(status, project, port):
+    return task(status=status, body=f"- **Compose project and port:** `{project}`, `{port}`\n")
+
+
+class ComposeResources(unittest.TestCase):
+    def test_parse_reads_project_and_port(self):
+        self.assertEqual(c.parse_compose(compose_task("Ready", "yesfly-x", 8085)), ("yesfly-x", "8085"))
+
+    def test_parse_ignores_template_placeholders_and_missing_line(self):
+        self.assertIsNone(c.parse_compose("- **Compose project and port:** `<project name>`, `<host port>`\n"))
+        self.assertIsNone(c.parse_compose(task()))
+
+    def test_parse_ignores_lines_inside_code_fences(self):
+        text = "```\n- **Compose project and port:** `yesfly-x`, `8085`\n```\n"
+        self.assertIsNone(c.parse_compose(text))
+
+    def test_distinct_projects_and_ports_pass(self):
+        found = {"a.md": ("Ready", "p-a", "8081"), "b.md": ("In progress", "p-b", "8082")}
+        self.assertEqual(c.check_compose(found), [])
+
+    def test_duplicate_port_among_open_tasks_fails(self):
+        found = {"a.md": ("Ready", "p-a", "8081"), "b.md": ("In progress", "p-b", "8081")}
+        errs = c.check_compose(found)
         self.assertEqual(len(errs), 1)
-        self.assertIn("alpha.md", errs[0])
+        self.assertIn("8081", errs[0])
+        self.assertIn("a.md", errs[0])
+        self.assertIn("b.md", errs[0])
 
-    def test_task_missing_from_index_fails(self):
-        errs = c.check_index(self.INDEX, {"alpha.md": "Complete", "beta.md": "Ready", "gamma.md": "Backlog"})
-        self.assertTrue(any("gamma.md" in e for e in errs))
+    def test_duplicate_project_name_among_open_tasks_fails(self):
+        found = {"a.md": ("Ready", "p-a", "8081"), "b.md": ("Blocked", "p-a", "8082")}
+        errs = c.check_compose(found)
+        self.assertEqual(len(errs), 1)
+        self.assertIn("p-a", errs[0])
 
-    def test_index_row_for_missing_task_fails(self):
-        errs = c.check_index(self.INDEX, {"alpha.md": "Complete"})
-        self.assertTrue(any("beta.md" in e for e in errs))
+    def test_complete_tasks_release_their_resources(self):
+        found = {"a.md": ("Complete", "p-a", "8081"), "b.md": ("Ready", "p-a", "8081")}
+        self.assertEqual(c.check_compose(found), [])
+
+    def test_reserved_default_port_fails(self):
+        errs = c.check_compose({"a.md": ("Ready", "p-a", "8080")})
+        self.assertTrue(any("8080" in e for e in errs))
 
 
 if __name__ == "__main__":

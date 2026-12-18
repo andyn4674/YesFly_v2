@@ -3,7 +3,12 @@
 Checks form, not truth: it confirms a ticked box cites evidence and that cited
 SHAs exist. Reviewers and QA judge whether the evidence proves the criterion.
 
-Usage: python scripts/check_task_logs.py [tasks_dir]
+Usage:
+  python scripts/check_task_logs.py [tasks_dir]            check the logs
+  python scripts/check_task_logs.py --index [tasks_dir]    print the task index
+
+The index is generated from the task logs on demand and is not stored, so it
+cannot drift from them or conflict between branches.
 """
 
 import re
@@ -27,7 +32,11 @@ BRANCH_LINE = re.compile(r"^- \*\*Branch")
 BOX = re.compile(r"^\s*- \[( |x|X)\]")
 SHA = re.compile(r"\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b")
 VERDICT = re.compile(r"\*\*(Approved|Passed)\*\* for `?([0-9a-f]{7,40})")
-INDEX_ROW = re.compile(r"^\|\s*\[[^\]]+\]\(([^)]+\.md)\)\s*\|[^|]*\|\s*([^|]+?)\s*\|")
+COMPOSE_LINE = re.compile(r"^- \*\*Compose project and port:\*\*\s*`([^`<>]+)`,\s*`(\d+)`")
+RESERVED_PORTS = {"8080"}  # compose.yaml default, also used by the regression workflow
+FIELD_LINE = re.compile(r"^- \*\*([^*:]+):\*\*\s*(.*)$")
+BACKTICKED = re.compile(r"`([^`]+)`")
+INDEX_HEADER = ["Task", "Role", "Status", "Branch", "Verified SHA"]
 
 
 def parse_status(value):
@@ -103,24 +112,84 @@ def check_task(name, text, sha_exists):
     return errors
 
 
-def check_index(index_text, statuses):
-    """statuses maps a task file name to its Status. Returns error strings."""
-    errors = []
-    rows = {}
-    for line in index_text.splitlines():
-        match = INDEX_ROW.match(line)
-        if match:
-            rows[match.group(1)] = match.group(2)
+def parse_compose(text):
+    """Return (project, port) from a task's Compose line, or None."""
+    in_fence = False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+        elif not in_fence:
+            match = COMPOSE_LINE.match(line)
+            if match:
+                return match.group(1), match.group(2)
+    return None
 
-    for name, status in statuses.items():
-        if name not in rows:
-            errors.append(f"tasks/README.md: {name} is missing from the index")
-        elif rows[name] != status:
-            errors.append(f"tasks/README.md: {name} is '{rows[name]}' in the index but '{status}' in its log")
-    for name in rows:
-        if name not in statuses:
-            errors.append(f"tasks/README.md: index lists {name}, which does not exist")
+
+def check_compose(found):
+    """found maps a task file name to (status, project, port).
+
+    Complete tasks have released their resources, so only open tasks are compared.
+    """
+    errors = []
+    open_tasks = {n: v for n, v in found.items() if v[0] != "Complete"}
+    for label, index in (("Compose project", 1), ("host port", 2)):
+        owners = {}
+        for name, value in sorted(open_tasks.items()):
+            owners.setdefault(value[index], []).append(name)
+        for value, names in owners.items():
+            if len(names) > 1:
+                errors.append(f"{label} '{value}' is used by open tasks {', '.join(names)}")
+    for name, (_, _, port) in sorted(open_tasks.items()):
+        if port in RESERVED_PORTS:
+            errors.append(f"{name}: host port {port} is reserved for the default stack")
     return errors
+
+
+def index_row(name, text):
+    """One Markdown table row for a task log, read from its header fields."""
+    title = name
+    fields = {}
+    passed = []
+    in_fence = False
+    in_header = True  # header fields sit above the first '## ' heading
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if line.startswith("## "):
+            in_header = False
+        if title == name and line.startswith("# "):
+            title = line[2:].strip().removeprefix("Task:").strip()
+        field = FIELD_LINE.match(line)
+        if field and in_header:
+            fields.setdefault(field.group(1).strip(), field.group(2).strip())
+        passed += [sha for kind, sha in VERDICT.findall(line) if kind == "Passed"]
+
+    status = parse_status(fields.get("Status", "")) or "?"
+    role = fields.get("Role") or fields.get("Owner") or "n/a"
+    branch_value = fields.get("Branch") or fields.get("Branch and worktree") or ""
+    branch = BACKTICKED.search(branch_value)
+    verified = f"`{passed[-1][:7]}`" if passed else "n/a"
+    cells = [
+        f"[{title}]({name})",
+        role,
+        status,
+        f"`{branch.group(1)}`" if branch else "n/a",
+        verified,
+    ]
+    return "| " + " | ".join(cell.replace("|", "\\|") for cell in cells) + " |"
+
+
+def render_index(tasks):
+    """tasks is a list of (file name, text). Returns the Markdown table."""
+    lines = [
+        "| " + " | ".join(INDEX_HEADER) + " |",
+        "| " + " | ".join("---" for _ in INDEX_HEADER) + " |",
+    ]
+    lines += [index_row(name, text) for name, text in sorted(tasks)]
+    return "\n".join(lines)
 
 
 def git_sha_exists(sha):
@@ -131,11 +200,17 @@ def git_sha_exists(sha):
 
 
 def main(argv):
-    tasks_dir = Path(argv[1]) if len(argv) > 1 else Path("tasks")
-    errors, statuses = [], {}
-    for path in sorted(tasks_dir.glob("*.md")):
-        if path.name == "README.md":
-            continue
+    args = argv[1:]
+    paths = [a for a in args if not a.startswith("--")]
+    tasks_dir = Path(paths[0]) if paths else Path("tasks")
+    task_files = [p for p in sorted(tasks_dir.glob("*.md")) if p.name != "README.md"]
+
+    if "--index" in args:
+        print(render_index([(p.name, p.read_text(encoding="utf-8")) for p in task_files]))
+        return 0
+
+    errors, statuses, compose = [], {}, {}
+    for path in task_files:
         text = path.read_text(encoding="utf-8")
         errors += check_task(f"{tasks_dir.as_posix()}/{path.name}", text, git_sha_exists)
         for line in text.splitlines():
@@ -143,12 +218,10 @@ def main(argv):
             if match:
                 statuses[path.name] = parse_status(match.group(1).strip()) or ""
                 break
-
-    index = tasks_dir / "README.md"
-    if index.exists():
-        errors += check_index(index.read_text(encoding="utf-8"), statuses)
-    else:
-        errors.append(f"{index.as_posix()}: missing")
+        resources = parse_compose(text)
+        if resources and path.name in statuses:
+            compose[path.name] = (statuses[path.name], *resources)
+    errors += check_compose(compose)
 
     for error in errors:
         print(error)
@@ -157,4 +230,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    # Task titles contain non-ASCII dashes. Avoid a console code page garbling them.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv))

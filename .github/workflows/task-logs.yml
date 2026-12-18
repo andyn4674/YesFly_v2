@@ -38,3 +38,7 @@ jobs:
 
       - name: Check task logs
         run: python scripts/check_task_logs.py
+
+      - name: Publish the task index
+        if: ${{ always() }}
+        run: python scripts/check_task_logs.py --index >> "$GITHUB_STEP_SUMMARY"
