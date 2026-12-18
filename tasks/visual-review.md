@@ -1,6 +1,6 @@
 # Task: Publish Austin map screenshots for PR review
 
-- **Status:** Ready
+- **Status:** In progress
 - **Role:** Coder (test automation)
 - **Owner:** Codex
 - **Dependencies:** Austin map and synthetic lookup fixtures on main
