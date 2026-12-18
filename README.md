@@ -69,6 +69,8 @@ python scripts/check_task_logs.py --check-ports
 
 The fourth command is optional and local. It also reports ports that open tasks name which something on your machine already uses. CI does not run it.
 
+After a task's PR merges, `python scripts/close_out.py` lists the finished worktrees and local branches it would remove, and `--apply` removes them. GitHub deletes the remote branch on merge.
+
 The first command tests the checker. The second checks every task log. The third prints the current task index, which is generated from the logs and not stored. GitHub Actions runs the first two on every PR to `main` and every push to `main`, and publishes the index in the run summary. The `task-logs` check is required before merging into `main`.
 
 ## Open questions
