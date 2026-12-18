@@ -1,0 +1,18 @@
+#!/bin/sh
+# Runs before `git push`. Checks the task logs and the checker's own tests locally, so a
+# failure shows up in seconds instead of after a CI run. A push that only deletes remote
+# branches is not checked. Skip once with `git push --no-verify`.
+checked=no
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$local_sha" in *[!0]*) checked=yes ;; esac
+done
+[ "$checked" = yes ] || exit 0
+root=$(git rev-parse --show-toplevel) || exit 0
+cd "$root" || exit 0
+py=$(command -v python || command -v python3) || exit 0
+if [ -d tests/tasks ]; then
+  "$py" -m unittest discover -s tests/tasks -q || { echo "pre-push: the checker's tests failed" >&2; exit 1; }
+fi
+if [ -f scripts/check_task_logs.py ]; then
+  "$py" scripts/check_task_logs.py || { echo "pre-push: task log check failed" >&2; exit 1; }
+fi
