@@ -73,6 +73,8 @@ After a task's PR merges, `python scripts/close_out.py` lists the finished workt
 
 Dependabot opens weekly update PRs for GitHub Actions, the Python dependencies and the Docker base image. They go through the same required checks. Patch and minor updates turn on auto-merge themselves and merge once both pass, and major updates wait for you. Pull requests open with the sections in `.github/pull_request_template.md`. Both `task-logs` and `regression` are required checks on `main`, and auto-merge is enabled. Once you approve a PR for merging, `gh pr merge <number> --auto --merge` merges it when both pass.
 
+A nightly `Basemap probe` workflow runs `python scripts/probe_basemap.py`, which checks that the OpenFreeMap style in `web/basemap.js` answers with a well-formed style. The browser tests stub that request, so nothing else would notice an outage. It never runs on a PR, so an outside outage cannot block a merge.
+
 The first command tests the checker. The second checks every task log. The third prints the current task index, which is generated from the logs and not stored. GitHub Actions runs the first two on every PR to `main` and every push to `main`, and publishes the index in the run summary. The `task-logs` check is required before merging into `main`.
 
 ## Open questions
