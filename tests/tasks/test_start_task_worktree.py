@@ -1,3 +1,4 @@
+import os
 import socket
 import subprocess
 import sys
@@ -136,6 +137,35 @@ class TaskWorktreeTests(unittest.TestCase):
             rejected = self.start("data", reserved)
             self.assertNotEqual(rejected.returncode, 0)
             self.assertIn("Host port 8080 is reserved", rejected.stderr)
+
+    def test_pre_push_clears_worktree_git_environment_for_tests(self):
+        self.git("worktree", "add", "-q", "-b", "feature/hook", ".worktrees/hook", self.baseline)
+        checkout = self.repo / ".worktrees/hook"
+        test_dir = checkout / "tests/tasks"
+        test_dir.mkdir(parents=True)
+        (test_dir / "test_hook_environment.py").write_text(
+            "import os\nimport unittest\n\n"
+            "class HookEnvironment(unittest.TestCase):\n"
+            "    def test_git_environment(self):\n"
+            "        self.assertFalse('GIT_DIR' in os.environ, 'GIT_DIR leaked into the tests')\n"
+            "        self.assertFalse('GIT_WORK_TREE' in os.environ, 'GIT_WORK_TREE leaked into the tests')\n",
+            encoding="utf-8",
+        )
+        hooks = self.repo / ".git/hooks"
+        hook = hooks / "pre-push"
+        hook.write_bytes((SCRIPT.parents[1] / ".githooks/pre-push").read_bytes().replace(b"\r\n", b"\n"))
+        hook.chmod(0o755)
+        self.git("config", "core.hooksPath", str(hooks))
+        remote = self.repo / "target.git"
+        self.git("init", "-q", "--bare", str(remote))
+        git_dir = self.git("-C", str(checkout), "rev-parse", "--absolute-git-dir").strip()
+        result = subprocess.run(
+            ["git", "push", str(remote), "HEAD:refs/heads/feature/hook"],
+            cwd=checkout, env={**os.environ, "GIT_DIR": git_dir, "GIT_WORK_TREE": str(checkout)},
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Ran 1 test", result.stderr)
 
 
 if __name__ == "__main__":

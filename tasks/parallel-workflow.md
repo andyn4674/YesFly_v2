@@ -1,12 +1,12 @@
 # Make parallel task assignment and PR verification safer
 
-- **Status:** Complete
+- **Status:** Ready for review
 - **Role:** Coder
 - **Owner:** Orchestrator
 - **Baseline commit:** `ada11cc`
 - **Branch:** `chore/parallel-workflow`
 - **Worktree:** `.worktrees/parallel-workflow`
-- **Owned paths:** `scripts/start_task_worktree.py`, `tests/tasks/test_start_task_worktree.py`, `.github/workflows/regression.yml`, `tasks/README.md`, `agents/orchestrator.md`, `tasks/parallel-workflow.md`
+- **Owned paths:** `scripts/start_task_worktree.py`, `tests/tasks/test_start_task_worktree.py`, `.github/workflows/regression.yml`, `.githooks/pre-push`, `tasks/README.md`, `agents/orchestrator.md`, `tasks/parallel-workflow.md`
 
 ## Acceptance criteria
 
@@ -36,3 +36,7 @@ Three new regressions reproduced the review findings before the fix. Claims now 
 ## Integration handoff
 
 The orchestrator accepted the verified tooling change. GitHub enforces the latest-base merge check through the existing ruleset. The repository changes go through the PR's required checks and human merge approval.
+
+The first push was blocked by the existing pre-push hook. Its Git environment leaked into tests that create scratch repositories, altering local Git metadata. The local main and task branch were restored to their verified commits, the prior hooks path and identity were restored, and only test-created registrations and refs were removed. A scratch-only regression reproduced the inherited-environment failure before the hook was corrected.
+
+The hook now clears the Git-local environment in the test subprocess. All 107 tooling tests passed after the fix, including the local push from a disposable worktree with Git environment variables set. Port and task-log checks reported zero problems, and workflow lint passed again.
