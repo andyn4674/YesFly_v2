@@ -19,6 +19,8 @@ python scripts/task_queue.py --brief tasks/<task>.md      # brief for the task's
 | `Ready for review` | `Review <sha>`, using the SHA in the latest Implementation handoff. |
 | `Ready for QA` | `QA <sha>` once the latest review verdict is `Approved` for that same SHA. `Integrate <sha>` once QA has `Passed` it. |
 
+A dependency is recognized as a Markdown link to a task file, a backticked task file, or a plain `tasks/<name>.md` path. A path inside a longer path, such as `docs/tasks/x.md`, and a bare file name are not.
+
 Tasks that are `Complete` are left out. Fenced code examples and earlier handoff sections never supply a SHA or verdict. If the SHA is missing, unresolvable, or the approval names a different commit, the queue says so instead of guessing.
 
 ## Briefs

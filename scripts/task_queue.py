@@ -13,6 +13,8 @@ from start_task_worktree import worktrees
 
 TASK_NAME = r"[A-Za-z0-9][A-Za-z0-9_.-]*\.md"
 TASK_REF = re.compile(rf"(?:\]\(|\x60)(?:\./)?(?:tasks/)?({TASK_NAME})(?=\)|\x60|#)")
+# A plain path counts only with its tasks/ prefix and not inside a longer path such as docs/tasks/x.md.
+PLAIN_TASK_REF = re.compile(rf"(?<![\w./\\-])(?:\./)?tasks/({TASK_NAME})")
 FENCE = re.compile(r"^\s*(?:\x60{3,}|~{3,})")
 IMPLEMENTATION = re.compile(
     r"^\s*(?:-\s+)?(?:\*\*)?Implementation(?:\s+(?:SHA|commit))?(?:[:*\s]+)\x60([0-9a-f]{7,40})\x60",
@@ -126,7 +128,8 @@ def next_step(task, tasks):
         message = f"Blocked — {reason}"
     elif status in {"Ready", "Backlog"}:
         waiting = []
-        for name in dict.fromkeys(TASK_REF.findall(task.fields.get("Dependencies", ""))):
+        text = task.fields.get("Dependencies", "")
+        for name in dict.fromkeys(TASK_REF.findall(text) + PLAIN_TASK_REF.findall(text)):
             dependency = tasks.get(name)
             if dependency is None or dependency.status != "Complete":
                 waiting.append(f"\x60tasks/{name}\x60 ({dependency.status if dependency else 'missing'})")
@@ -251,7 +254,7 @@ def main():
         for warning in warnings:
             print(warning, file=sys.stderr)
         if args.brief:
-            name = args.brief.removeprefix("tasks/")
+            name = args.brief.replace("\\", "/").removeprefix("./").removeprefix("tasks/")
             if not name.endswith(".md"):
                 name += ".md"
             if name not in tasks:
