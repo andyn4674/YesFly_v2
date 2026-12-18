@@ -1,0 +1,38 @@
+name: Task log checks
+
+# No path filters: this check is required on main, and a required check that
+# a filter skips stays pending forever. The job takes seconds.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  task-logs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # Full history so cited SHAs on any branch can be resolved.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Test the task log checker
+        run: python -m unittest discover -s tests/tasks
+
+      - name: Check task logs
+        run: python scripts/check_task_logs.py
+
+      - name: Publish the task index
+        if: ${{ always() }}
+        run: python scripts/check_task_logs.py --index >> "$GITHUB_STEP_SUMMARY"

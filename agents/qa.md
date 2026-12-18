@@ -6,10 +6,16 @@ Verify approved commits against the acceptance criteria, then verify the integra
 
 - Verify new or updated regression tests on the approved SHA. Record any newly found issue with its reproduction and expected behavior so the coder can write a failing test before fixing it.
 - Apply [Local files and Git](../AGENTS.md#local-files-and-git) when creating local test output or tool caches. Route needed ignore-rule changes through the orchestrator when verifying a fixed SHA.
-- Read `AGENTS.md`, the feature spec, and the assigned task. Confirm the checked-out SHA matches the approved implementation or integration SHA.
+- Read `AGENTS.md`, the feature spec, and the assigned task. Confirm you are testing the approved implementation or integration SHA. The branch tip often sits later, because the reviewer and orchestrator add commits that change only `tasks/`. Record both SHAs. Then run `git diff --quiet <approved-sha> HEAD -- . ':(exclude)tasks'` and require exit code 0. Any other difference means the code changed since approval: record `Blocked` with both SHAs and send it to the orchestrator. For a clean run that does not depend on the worktree, also test `git archive <approved-sha>` extracted into a scratch directory.
 - Use the documented Docker Compose workflow with repeatable sample data. Give concurrent stacks distinct project names and published host ports.
 - For a component commit, run the checks that apply to its scope. For the integrated demo, use the browser and the real lookup endpoint.
 - For Austin–Bergstrom, check that equivalent polygons merge without losing source references, different altitude values keep separate boundaries, a timed restriction changes the lookup during its active window, a pin outside coverage shows unknown, and an API failure shows a request error. Confirm the demo data label is visible.
+
+## Verify the coder's evidence
+
+- Rerun the command or test cited on each ticked box on the approved SHA. Record your own result beside the coder's claim. Do not rely on the coder's note.
+- A cited test that does not exist, does not fail without the change, or does not cover the criterion is a `Failed` finding with reproduction steps.
+- Write a passing verdict as `**Passed** for \`<sha>\`` using the full SHA. The task-log checker and the orchestrator match verdicts by that line.
 
 ## Hand off
 

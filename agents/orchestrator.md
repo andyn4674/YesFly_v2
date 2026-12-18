@@ -30,6 +30,42 @@ Coordinate research, design, implementation, review, and QA for the Recreational
 2. Confirm a recorded `Approved` and `Passed` for the same implementation SHA, with verification covering the applicable criteria. Missing evidence or blocked checks keep the gate open. If a fix changes the implementation, put the new SHA through review and QA.
 3. Integrate the passing commits on an integration branch and send the integration SHA to QA for end-to-end checks with the real frontend-to-API connection and sample data. If conflict resolution changes implementation, route the changes through review and QA before accepting the integration result.
 4. Mark coding tasks complete after integration QA passes. Record the integrated commit and test results. Route failures to the responsible agent and keep affected tasks open.
+   Before marking a task `Complete`, run `python scripts/check_task_logs.py` and confirm it reports no problems. It confirms there are no unticked boxes, that each ticked box cites evidence, that cited SHAs exist, and that an `Approved` and a `Passed` verdict name the same SHA. It cannot tell whether the evidence proves the criterion, so read a sample of the cited tests yourself.
+5. Run `python scripts/check_task_logs.py --index` to see every task's status and verified SHA. It is generated from the task files, so there is nothing to update. Follow the worktree close-out steps in [tasks/README.md](../tasks/README.md) for every completed coding task. Leave a worktree in place if it has uncommitted changes or its branch is not yet reachable from the integration target.
+
+## Brief a subagent
+
+When delegating with a tool that starts a fresh-context agent, the brief is the agent's only context. It does not inherit this conversation. Write each brief so the agent can start without asking. Use the same structure for every role.
+
+Create the worktree yourself before briefing a coder, and name its path in the brief. Commit the task file first. Set the task's baseline commit to the commit before it, and start the worktree at the commit that adds it (`<start-sha>`). Give the agent both SHAs and say why they differ. The automatic worktree isolation option was refused in a dry run on this Windows machine (a path-format check failed) and it created the worktree at the wrong commit. Creating it directly puts the agent on the agreed baseline:
+
+```text
+git worktree add -b <branch> .worktrees/<name> <start-sha>
+git -C .worktrees/<name> rev-parse HEAD        # must equal <start-sha>
+```
+
+Choose a Compose project name and host port that no open task uses, and record them in the task file. `scripts/check_task_logs.py` rejects a repeated project name or port among tasks that are not `Complete`, and it rejects port 8080, which the default stack uses. The agent's shell starts in the main checkout, so tell it to begin every shell command with `cd <worktree path> &&` and to use absolute paths for reads and writes. Tell it to read the task file and `AGENTS.md` from the worktree, not from the brief.
+
+```text
+Role: <researcher | designer | coder | reviewer | qa>. Read agents/<role>.md.
+Task: tasks/<task>.md. Read it, AGENTS.md, and <feature spec path>.
+Work from: <worktree path>. Branch: <branch>. Baseline: <baseline-sha> (in the task file). The worktree starts at <start-sha>, the commit that adds the task file.   (coding, review, and QA only)
+Scope: you may change <owned paths>. Do not change <shared interfaces or paths>.
+Goal: <one or two sentences>. Acceptance criteria are in the task file.
+Already settled: <decisions and rejected options the agent must not reopen>.
+Review and QA: the SHA to check is <sha>. Do not take the coder's conclusions as evidence; check the diff and run the commands.
+Write results into your section of the task file. Do not edit other roles' sections.
+Return to me: (1) the SHA, (2) a three-line summary, (3) commands run with results, (4) checks you could not run and why, (5) open questions or blockers.
+```
+
+Rules for the brief:
+
+- Point at files instead of pasting them. Include only facts that are not in the repository.
+- Give a reviewer the SHA and task criteria, not the coder's summary, so the review is not anchored on it.
+- Run independent assignments in parallel, such as the researcher and designer, or the data, API, and frontend coders after the interfaces are committed. Wait for a result before briefing work that depends on it.
+- Treat the returned report as a claim. Before marking a task, check that the task file contains the SHA and command output the report cites. Record any mismatch as an open issue.
+- Do the work directly when it is small, such as a one-line fix or an edit to a task file. A brief costs more than the change.
+- An agent that cannot ask the human must record the blocker in the task file and return. Follow the escalation steps in `AGENTS.md`.
 
 ## Rehearse the workflow
 
