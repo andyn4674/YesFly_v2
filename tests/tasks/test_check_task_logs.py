@@ -103,6 +103,13 @@ class VerdictGate(unittest.TestCase):
         body = self.CHECKLIST + f"**Approved** for `{SHA}`\n**Passed** for `{SHA}`\n"
         self.assertEqual(c.check_task("t.md", task(status="Complete", body=body), known(SHA)), [])
 
+    def test_verdicts_worded_with_on_are_matched_and_resolved(self):
+        body = self.CHECKLIST + f"- **Approved** on `{SHA}`.\n- **Passed** on `{SHA}`.\n"
+        self.assertEqual(c.check_task("t.md", task(status="Complete", body=body), known(SHA)), [])
+        unknown = self.CHECKLIST + f"- **Approved** on `{SHA}`.\n- **Passed** on `{OTHER}`.\n"
+        errs = c.check_task("t.md", task(status="Complete", body=unknown), known(SHA))
+        self.assertTrue(any(OTHER[:7] in e for e in errs), errs)
+
     def test_short_and_full_sha_count_as_the_same_commit(self):
         body = self.CHECKLIST + f"**Approved** for `{SHA}`\n**Passed** for `{SHA[:9]}`\n"
         self.assertEqual(c.check_task("t.md", task(status="Complete", body=body), known(SHA)), [])
@@ -131,6 +138,14 @@ class GeneratedIndex(unittest.TestCase):
             row,
             "| [Build the thing](t.md) | Coder \u2014 API | Complete | `feature/x` | `ef62f83` |",
         )
+
+    def test_verdicts_worded_with_on_count_as_well_as_for(self):
+        text = f"# T\n\n- **Status:** Complete\n\n- **Approved** on `{OTHER}`.\n- **Passed** on `{SHA}` with a clean checkout.\n"
+        self.assertTrue(indexed(text).endswith("| n/a | `ef62f83` |"), indexed(text))
+
+    def test_the_legacy_wording_on_the_same_sha_counts(self):
+        text = f"# T\n\n- **Status:** Complete\n\n- **Passed** on the same `{SHA}` with a clean checkout.\n"
+        self.assertTrue(indexed(text).endswith("| n/a | `ef62f83` |"), indexed(text))
 
     def test_title_drops_the_task_prefix_only(self):
         self.assertIn("[Austin demo map design](t.md)", indexed("# Austin demo map design\n\n- **Status:** Complete\n"))

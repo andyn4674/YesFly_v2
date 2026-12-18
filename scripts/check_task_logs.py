@@ -34,7 +34,7 @@ BOX = re.compile(r"^\s*- \[( |x|X)\]")
 SHA = re.compile(r"\b(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b")
 SHA_REF = re.compile(r"\b((?=[0-9a-f]*\d)[0-9a-f]{7,40})(~\d+)?")
 TEST_REF = re.compile(r"`([^`]*::[^`]*)`")
-VERDICT = re.compile(r"\*\*(Approved|Passed)\*\* for `?([0-9a-f]{7,40})")
+VERDICT = re.compile(r"\*\*(Approved|Passed)\*\* (?:for|on)(?: the same)? `?([0-9a-f]{7,40})")  # "for" is the documented form
 COMPOSE_LINE = re.compile(r"^- \*\*Compose project and port:\*\*\s*`([^`<>]+)`,\s*`(\d+)`")
 RESERVED_PORTS = {"8080"}  # compose.yaml default, also used by the regression workflow
 FIELD_LINE = re.compile(r"^- \*\*([^*:]+):\*\*\s*(.*)$")
