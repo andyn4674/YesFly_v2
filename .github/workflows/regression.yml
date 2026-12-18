@@ -6,6 +6,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Nightly on main (about 3 AM US Central). It catches drift on a day with no PR, such as a
+  # new base image, Python package, browser or runner image breaking the build. The browser
+  # tests stub the OpenFreeMap style request, so this does not detect a tile outage. A failure
+  # emails the person who last edited this cron line. Scheduled runs use the default branch only.
+  schedule:
+    - cron: '23 8 * * *'
 
 permissions:
   contents: read
