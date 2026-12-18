@@ -1,0 +1,79 @@
+name: Austin visual review
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/visual-review.yml'
+      - '.dockerignore'
+      - 'Dockerfile'
+      - 'compose.yaml'
+      - 'requirements*.txt'
+      - 'data/**'
+      - 'fixtures/contract/**'
+      - 'tests/e2e/**'
+      - 'web/**'
+      - 'yesfly/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: austin-visual-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  visual-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: yesfly-visual-review
+      YESFLY_PORT: '8080'
+      YESFLY_DATA_PATH: data/generated/austin-demo.json
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Start the Austin demo
+        run: docker compose up --build -d --wait
+
+      - name: Install Playwright and Chromium
+        run: |
+          python -m pip install -r requirements-e2e.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Capture the six map views
+        run: |
+          python -m pytest tests/e2e/visual_review.py --base-url http://127.0.0.1:8080 --output test-results/visual-review
+          git rev-parse HEAD > test-results/visual-review/screenshots/commit.txt
+
+      - name: Upload visual review packet
+        id: packet
+        uses: actions/upload-artifact@v7
+        with:
+          name: austin-visual-review-${{ github.event.pull_request.head.sha }}
+          path: test-results/visual-review/screenshots/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Link screenshots in the run summary
+        env:
+          ARTIFACT_URL: ${{ steps.packet.outputs.artifact-url }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          {
+            printf '### Austin map visual review\n\n'
+            printf '[Download six screenshots](%s) from commit %s.\n\n' "$ARTIFACT_URL" "$PR_HEAD"
+            printf 'Desktop (1440 × 900) and mobile (390 × 844) views cover the initial map, a restriction result, and unknown coverage. The basemap is stubbed and the lookup API uses synthetic data.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stop the app
+        if: ${{ always() }}
+        run: docker compose down

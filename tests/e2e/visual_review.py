@@ -35,13 +35,17 @@ def test_capture_review_screenshot(page, pytestconfig, layout, width, height, st
     expect(page.locator("#basemap")).to_have_attribute("aria-hidden", "false")
     expect(page.locator("#basemap canvas")).to_be_visible()
     if case_id:
+        if state == "unknown":
+            page.get_by_role("button", name="Zoom out", exact=True).click()
         case = next(case for case in BROWSER_CASES if case["id"] == case_id)
         set_flight(page, case["request"])
         submit = page.get_by_role("button", name="Check flight", exact=True)
         expect_result(page, assert_lookup(check_flight(page, submit.click), case))
 
     screenshot = Path(pytestconfig.getoption("output")) / "screenshots" / f"{layout}-{state}.png"
+    page.screenshot(path=screenshot, animations="disabled", caret="hide", scale="css")
     assert screenshot.is_file(), f"Missing screenshot: {screenshot}"
-    header = screenshot.read_bytes()[:24]
+    with screenshot.open("rb") as png:
+        header = png.read(24)
     assert header[:8] == b"\x89PNG\r\n\x1a\n"
     assert unpack(">II", header[16:24]) == (width, height)
