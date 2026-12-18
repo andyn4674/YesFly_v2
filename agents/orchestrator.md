@@ -63,6 +63,7 @@ Rules for the brief:
 
 - Point at files instead of pasting them. Include only facts that are not in the repository.
 - Keep the context cost down. Each fresh agent otherwise reads broadly: a first run costs about 50,000 tokens. Name the exact files to read and tell it not to explore beyond them. Cap a report with a word limit when you only need the verdict.
+- Start each role with its agent definition in `.claude/agents/` (`researcher`, `designer`, `coder`, `reviewer`, `qa`), which sets the model. `qa` runs on `haiku` and the rest on `sonnet`. Pass `model: haiku` yourself only for QA reruns and mechanical close-out checks, and omit `model` otherwise. A per-call `model` overrides the definition, so do not use it to move judgment work, such as research or review, to a cheaper model.
 - Give a reviewer the SHA and task criteria, not the coder's summary, so the review is not anchored on it.
 - Run independent assignments in parallel, such as the researcher and designer, or the data, API, and frontend coders after the interfaces are committed. Wait for a result before briefing work that depends on it.
 - Treat the returned report as a claim. Before marking a task, check that the task file contains the SHA and command output the report cites. Record any mismatch as an open issue.
