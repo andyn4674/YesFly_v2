@@ -1,19 +1,23 @@
 """Check task logs under tasks/ against the evidence rules in tasks/README.md.
 
 Checks form, not truth: it confirms a ticked box cites evidence, that cited SHAs
-exist, and that cited tests (`path::Class::test`) exist in that file at the cited
-commit, and that each cited test also names a before state (`<sha>~N`) where it
-failed. Reviewers and QA judge whether the evidence proves the criterion.
+exist, that cited tests (`path::Class::test`) are defined with def or class in that
+file at the cited commit, and that each cited test also names a before state
+(`<sha>~N`) where it failed. That state must differ from the
+cited commit in something other than task logs. Reviewers and QA judge whether the evidence proves the criterion.
 
 Usage:
   python scripts/check_task_logs.py [tasks_dir]            check the logs
   python scripts/check_task_logs.py --index [tasks_dir]    print the task index
+  python scripts/check_task_logs.py --check-ports [tasks_dir]
+                                                           also report open tasks' ports already in use
 
 The index is generated from the task logs on demand and is not stored, so it
 cannot drift from them or conflict between branches.
 """
 
 import re
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -61,13 +65,23 @@ def evidence_sha(evidence):
     return plain[-1] if plain else "HEAD"
 
 
-def check_cited_tests(where, evidence, read_at):
-    """Each `path::Class::test` in the evidence must exist in that file at the cited commit."""
+def check_cited_tests(where, evidence, read_at, changed=None):
+    """Each `path::Class::test` in the evidence must exist in that file at the cited commit.
+
+    With `changed`, the before state must also differ from the cited commit in something other than task logs.
+    """
     errors = []
     sha = evidence_sha(evidence)
     refs = TEST_REF.findall(evidence)
     if refs and not any(m.group(2) for m in SHA_REF.finditer(evidence)):
         errors.append(f"{where}: evidence cites a test but no before state; add where it fails, such as `<sha>~1`")
+    before = [m.group(1) + m.group(2) for m in SHA_REF.finditer(evidence) if m.group(2)]
+    if refs and before and changed is not None:
+        files = changed(before[0], sha)
+        if files is None:
+            errors.append(f"{where}: cannot compare {before[0]} with {sha}")
+        elif not [f for f in files if not f.startswith("tasks/")]:
+            errors.append(f"{where}: no change outside tasks/ between {before[0]} and {sha}, so the test cannot have failed there")
     for ref in refs:
         path, *names = ref.split("::")
         source = read_at(sha, path)
@@ -76,12 +90,13 @@ def check_cited_tests(where, evidence, read_at):
             continue
         for name in names:
             bare = name.split("[")[0].strip()
-            if bare and not re.search(rf"\b{re.escape(bare)}\b", source):
+            defined = rf"^\s*(?:async\s+)?(?:def|class)\s+{re.escape(bare)}\b"
+            if bare and not re.search(defined, source, re.M):
                 errors.append(f"{where}: evidence cites {bare}, which is not found in {path} at {sha}")
     return errors
 
 
-def check_task(name, text, sha_exists, read_at=None):
+def check_task(name, text, sha_exists, read_at=None, changed=None):
     errors = []
     status = None
     is_coding = False
@@ -121,7 +136,7 @@ def check_task(name, text, sha_exists, read_at=None):
                     if not sha_exists(sha):
                         errors.append(f"{where}: evidence cites {sha}, which is not a known commit")
                 if read_at is not None:
-                    errors += check_cited_tests(where, evidence, read_at)
+                    errors += check_cited_tests(where, evidence, read_at, changed)
 
         for kind, sha in VERDICT.findall(line):
             (approved if kind == "Approved" else passed).append(sha)
@@ -175,6 +190,22 @@ def check_compose(found):
         if port in RESERVED_PORTS:
             errors.append(f"{name}: host port {port} is reserved for the default stack")
     return errors
+
+
+def port_is_free(port):
+    """True if nothing is listening on the port on this machine."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(0.5)
+        return probe.connect_ex(("127.0.0.1", int(port))) != 0
+
+
+def check_ports(found, is_free):
+    """Report host ports of open tasks that something is already using. Opt-in: a task's own running stack uses its port."""
+    return [
+        f"{name}: host port {port} is already in use on this machine"
+        for name, (status, _, port) in sorted(found.items())
+        if status != "Complete" and not is_free(port)
+    ]
 
 
 def index_row(name, text):
@@ -231,6 +262,14 @@ def git_sha_exists(sha):
     return result.returncode == 0
 
 
+def git_changed_between(before, after):
+    """Paths that differ between two commits, or None if either cannot be resolved."""
+    result = subprocess.run(["git", "diff", "--name-only", before, after], capture_output=True, check=False)
+    if result.returncode != 0:
+        return None
+    return result.stdout.decode("utf-8", errors="replace").split()
+
+
 def git_read_at(sha, path):
     """File contents at a commit, or None if the commit or file is missing."""
     result = subprocess.run(["git", "show", f"{sha}:{path}"], capture_output=True, check=False)
@@ -252,7 +291,7 @@ def main(argv):
     errors, statuses, compose = [], {}, {}
     for path in task_files:
         text = path.read_text(encoding="utf-8")
-        errors += check_task(f"{tasks_dir.as_posix()}/{path.name}", text, git_sha_exists, git_read_at)
+        errors += check_task(f"{tasks_dir.as_posix()}/{path.name}", text, git_sha_exists, git_read_at, git_changed_between)
         for line in text.splitlines():
             match = STATUS_LINE.match(line)
             if match:
@@ -262,6 +301,8 @@ def main(argv):
         if resources and path.name in statuses:
             compose[path.name] = (statuses[path.name], *resources)
     errors += check_compose(compose)
+    if "--check-ports" in args:
+        errors += check_ports(compose, port_is_free)
 
     for error in errors:
         print(error)

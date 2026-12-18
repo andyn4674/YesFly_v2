@@ -284,6 +284,18 @@ class CitedTestsExist(unittest.TestCase):
         errs, _ = self.check("`python -m unittest` passes at `ef62f83`", before=False)
         self.assertEqual(errs, [])
 
+    def test_a_name_that_only_appears_in_a_comment_or_string_does_not_count(self):
+        source = "class A:\n    def test_a(self):\n        pass\n    # test_b is planned\n    NOTE = 'test_c'\n"
+        files = {"tests/x.py": source}
+        for name in ("test_b", "test_c"):
+            errs, _ = self.check(f"`tests/x.py::A::{name}` passes at `ef62f83`", files)
+            self.assertEqual(len(errs), 1, name)
+
+    def test_async_test_functions_count(self):
+        files = {"tests/x.py": "async def test_z():\n    pass\n"}
+        errs, _ = self.check("`tests/x.py::test_z` passes at `ef62f83`", files)
+        self.assertEqual(errs, [])
+
     def test_parametrised_suffix_is_ignored(self):
         errs, _ = self.check("`tests/x.py::A::test_a[case1]` passes at `ef62f83`")
         self.assertEqual(errs, [])
@@ -355,6 +367,84 @@ class ComposeResources(unittest.TestCase):
     def test_reserved_default_port_fails(self):
         errs = c.check_compose({"a.md": ("Ready", "p-a", "8080")})
         self.assertTrue(any("8080" in e for e in errs))
+
+
+class BeforeStateChanged(unittest.TestCase):
+    FILE = "class A:\n    def test_a(self):\n        pass\n"
+
+    def check(self, evidence, changed):
+        calls = []
+
+        def changed_between(before, after):
+            calls.append((before, after))
+            return changed
+
+        text = task(body=f"- [x] Item. Evidence: {evidence}\n")
+        errs = c.check_task("t.md", text, known(SHA), lambda sha, path: self.FILE, changed_between)
+        return errs, calls
+
+    EVIDENCE = "`tests/x.py::A::test_a` fails at `ef62f83~1`, passes at `ef62f83`"
+
+    def test_an_implementation_change_between_the_states_passes(self):
+        errs, calls = self.check(self.EVIDENCE, ["yesfly/lookup.py", "tests/x.py"])
+        self.assertEqual(errs, [])
+        self.assertEqual(calls, [("ef62f83~1", "ef62f83")])
+
+    def test_a_test_only_change_passes(self):
+        errs, _ = self.check(self.EVIDENCE, ["tests/x.py"])
+        self.assertEqual(errs, [])
+
+    def test_no_change_at_all_between_the_states_fails(self):
+        errs, _ = self.check(self.EVIDENCE, [])
+        self.assertEqual(len(errs), 1)
+        self.assertIn("no change", errs[0])
+
+    def test_a_task_log_only_change_fails(self):
+        errs, _ = self.check(self.EVIDENCE, ["tasks/a.md", "tasks/b.md"])
+        self.assertEqual(len(errs), 1)
+        self.assertIn("no change", errs[0])
+
+    def test_an_unresolvable_comparison_is_reported(self):
+        errs, _ = self.check(self.EVIDENCE, None)
+        self.assertEqual(len(errs), 1)
+        self.assertIn("compare", errs[0])
+
+    def test_nothing_is_compared_without_a_reader(self):
+        text = task(body=f"- [x] Item. Evidence: {self.EVIDENCE}\n")
+        self.assertEqual(c.check_task("t.md", text, known(SHA)), [])
+
+
+class PortsInUse(unittest.TestCase):
+    def test_a_busy_port_on_an_open_task_is_reported(self):
+        found = {"a.md": ("Ready", "p-a", "8081"), "b.md": ("In progress", "p-b", "8082")}
+        errs = c.check_ports(found, lambda port: port != "8082")
+        self.assertEqual(len(errs), 1)
+        self.assertIn("8082", errs[0])
+        self.assertIn("b.md", errs[0])
+
+    def test_complete_tasks_are_not_probed(self):
+        probed = []
+        c.check_ports({"a.md": ("Complete", "p-a", "8081")}, lambda port: probed.append(port) or True)
+        self.assertEqual(probed, [])
+
+    def test_the_flag_is_off_by_default(self):
+        import contextlib
+        import io
+        import shutil
+        import tempfile
+        d = Path(tempfile.mkdtemp(prefix="tasklogs_"))
+        self.addCleanup(lambda: shutil.rmtree(d, ignore_errors=True))
+        (d / "a.md").write_text(compose_task("Ready", "p-a", 8091), encoding="utf-8")
+        probed = []
+        original = c.port_is_free
+        c.port_is_free = lambda port: probed.append(port) or False
+        self.addCleanup(lambda: setattr(c, "port_is_free", original))
+        with contextlib.redirect_stdout(io.StringIO()):
+            c.main(["x", str(d)])
+            self.assertEqual(probed, [])
+            code = c.main(["x", "--check-ports", str(d)])
+        self.assertEqual(probed, ["8091"])
+        self.assertEqual(code, 1)
 
 
 if __name__ == "__main__":
