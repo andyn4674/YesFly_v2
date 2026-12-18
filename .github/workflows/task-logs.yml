@@ -1,0 +1,40 @@
+name: Task log checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tasks/**'
+      - 'scripts/check_task_logs.py'
+      - 'tests/tasks/**'
+  push:
+    branches: [main]
+    paths:
+      - 'tasks/**'
+      - 'scripts/check_task_logs.py'
+      - 'tests/tasks/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  task-logs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # Full history so cited SHAs on any branch can be resolved.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Test the task log checker
+        run: python -m unittest discover -s tests/tasks
+
+      - name: Check task logs
+        run: python scripts/check_task_logs.py
