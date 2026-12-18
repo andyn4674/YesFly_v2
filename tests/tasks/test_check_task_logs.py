@@ -369,6 +369,51 @@ class ComposeResources(unittest.TestCase):
         self.assertTrue(any("8080" in e for e in errs))
 
 
+class BeforeStateChanged(unittest.TestCase):
+    FILE = "class A:\n    def test_a(self):\n        pass\n"
+
+    def check(self, evidence, changed):
+        calls = []
+
+        def changed_between(before, after):
+            calls.append((before, after))
+            return changed
+
+        text = task(body=f"- [x] Item. Evidence: {evidence}\n")
+        errs = c.check_task("t.md", text, known(SHA), lambda sha, path: self.FILE, changed_between)
+        return errs, calls
+
+    EVIDENCE = "`tests/x.py::A::test_a` fails at `ef62f83~1`, passes at `ef62f83`"
+
+    def test_an_implementation_change_between_the_states_passes(self):
+        errs, calls = self.check(self.EVIDENCE, ["yesfly/lookup.py", "tests/x.py"])
+        self.assertEqual(errs, [])
+        self.assertEqual(calls, [("ef62f83~1", "ef62f83")])
+
+    def test_a_test_only_change_passes(self):
+        errs, _ = self.check(self.EVIDENCE, ["tests/x.py"])
+        self.assertEqual(errs, [])
+
+    def test_no_change_at_all_between_the_states_fails(self):
+        errs, _ = self.check(self.EVIDENCE, [])
+        self.assertEqual(len(errs), 1)
+        self.assertIn("no change", errs[0])
+
+    def test_a_task_log_only_change_fails(self):
+        errs, _ = self.check(self.EVIDENCE, ["tasks/a.md", "tasks/b.md"])
+        self.assertEqual(len(errs), 1)
+        self.assertIn("no change", errs[0])
+
+    def test_an_unresolvable_comparison_is_reported(self):
+        errs, _ = self.check(self.EVIDENCE, None)
+        self.assertEqual(len(errs), 1)
+        self.assertIn("compare", errs[0])
+
+    def test_nothing_is_compared_without_a_reader(self):
+        text = task(body=f"- [x] Item. Evidence: {self.EVIDENCE}\n")
+        self.assertEqual(c.check_task("t.md", text, known(SHA)), [])
+
+
 class PortsInUse(unittest.TestCase):
     def test_a_busy_port_on_an_open_task_is_reported(self):
         found = {"a.md": ("Ready", "p-a", "8081"), "b.md": ("In progress", "p-b", "8082")}

@@ -14,7 +14,7 @@ Review an assigned implementation commit against the feature spec and task crite
 ## Check the evidence
 
 - For each ticked box, confirm the cited test or command exists at the reviewed SHA and exercises that criterion. A ticked box with no `Evidence:`, or evidence that does not match the diff, is a finding.
-- Confirm the handoff records the test failing before the change and passing after it, and that the `<sha>~N` before state is a commit where the test could fail: the test is absent there only if the criterion is new behavior, otherwise the implementation differs. The checker only confirms the reference exists. Confirm every cited SHA exists.
+- Confirm the handoff records the test failing before the change and passing after it, and that the `<sha>~N` before state is a commit where the test could fail: the test is absent there only if the criterion is new behavior, otherwise the implementation differs. The checker only confirms the reference exists and that the two commits differ outside `tasks/`. It does not run the test. Confirm every cited SHA exists.
 - Write the verdict as `**Approved** for \`<sha>\`` using the full SHA. The task-log checker and the orchestrator match verdicts by that line.
 
 ## Hand off

@@ -3,7 +3,8 @@
 Checks form, not truth: it confirms a ticked box cites evidence, that cited SHAs
 exist, that cited tests (`path::Class::test`) are defined with def or class in that
 file at the cited commit, and that each cited test also names a before state
-(`<sha>~N`) where it failed. Reviewers and QA judge whether the evidence proves the criterion.
+(`<sha>~N`) where it failed. That state must differ from the
+cited commit in something other than task logs. Reviewers and QA judge whether the evidence proves the criterion.
 
 Usage:
   python scripts/check_task_logs.py [tasks_dir]            check the logs
@@ -64,13 +65,23 @@ def evidence_sha(evidence):
     return plain[-1] if plain else "HEAD"
 
 
-def check_cited_tests(where, evidence, read_at):
-    """Each `path::Class::test` in the evidence must exist in that file at the cited commit."""
+def check_cited_tests(where, evidence, read_at, changed=None):
+    """Each `path::Class::test` in the evidence must exist in that file at the cited commit.
+
+    With `changed`, the before state must also differ from the cited commit in something other than task logs.
+    """
     errors = []
     sha = evidence_sha(evidence)
     refs = TEST_REF.findall(evidence)
     if refs and not any(m.group(2) for m in SHA_REF.finditer(evidence)):
         errors.append(f"{where}: evidence cites a test but no before state; add where it fails, such as `<sha>~1`")
+    before = [m.group(1) + m.group(2) for m in SHA_REF.finditer(evidence) if m.group(2)]
+    if refs and before and changed is not None:
+        files = changed(before[0], sha)
+        if files is None:
+            errors.append(f"{where}: cannot compare {before[0]} with {sha}")
+        elif not [f for f in files if not f.startswith("tasks/")]:
+            errors.append(f"{where}: no change outside tasks/ between {before[0]} and {sha}, so the test cannot have failed there")
     for ref in refs:
         path, *names = ref.split("::")
         source = read_at(sha, path)
@@ -85,7 +96,7 @@ def check_cited_tests(where, evidence, read_at):
     return errors
 
 
-def check_task(name, text, sha_exists, read_at=None):
+def check_task(name, text, sha_exists, read_at=None, changed=None):
     errors = []
     status = None
     is_coding = False
@@ -125,7 +136,7 @@ def check_task(name, text, sha_exists, read_at=None):
                     if not sha_exists(sha):
                         errors.append(f"{where}: evidence cites {sha}, which is not a known commit")
                 if read_at is not None:
-                    errors += check_cited_tests(where, evidence, read_at)
+                    errors += check_cited_tests(where, evidence, read_at, changed)
 
         for kind, sha in VERDICT.findall(line):
             (approved if kind == "Approved" else passed).append(sha)
@@ -251,6 +262,14 @@ def git_sha_exists(sha):
     return result.returncode == 0
 
 
+def git_changed_between(before, after):
+    """Paths that differ between two commits, or None if either cannot be resolved."""
+    result = subprocess.run(["git", "diff", "--name-only", before, after], capture_output=True, check=False)
+    if result.returncode != 0:
+        return None
+    return result.stdout.decode("utf-8", errors="replace").split()
+
+
 def git_read_at(sha, path):
     """File contents at a commit, or None if the commit or file is missing."""
     result = subprocess.run(["git", "show", f"{sha}:{path}"], capture_output=True, check=False)
@@ -272,7 +291,7 @@ def main(argv):
     errors, statuses, compose = [], {}, {}
     for path in task_files:
         text = path.read_text(encoding="utf-8")
-        errors += check_task(f"{tasks_dir.as_posix()}/{path.name}", text, git_sha_exists, git_read_at)
+        errors += check_task(f"{tasks_dir.as_posix()}/{path.name}", text, git_sha_exists, git_read_at, git_changed_between)
         for line in text.splitlines():
             match = STATUS_LINE.match(line)
             if match:
