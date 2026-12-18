@@ -11,7 +11,14 @@ root=$(git rev-parse --show-toplevel) || exit 0
 cd "$root" || exit 0
 py=$(command -v python || command -v python3) || exit 0
 if [ -d tests/tasks ]; then
-  "$py" -m unittest discover -s tests/tasks -q || { echo "pre-push: the checker's tests failed" >&2; exit 1; }
+  (
+    # Tests create and enter their own repositories. Git's hook environment
+    # would otherwise keep their commands pointed at the checkout being pushed.
+    git_local_environment=$(git rev-parse --local-env-vars) || exit 1
+    # shellcheck disable=SC2086
+    unset $git_local_environment
+    "$py" -m unittest discover -s tests/tasks -q
+  ) || { echo "pre-push: the checker's tests failed" >&2; exit 1; }
 fi
 if [ -f scripts/check_task_logs.py ]; then
   "$py" scripts/check_task_logs.py || { echo "pre-push: task log check failed" >&2; exit 1; }
