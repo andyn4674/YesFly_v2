@@ -16,6 +16,11 @@ Implement the task assigned to your session. This role applies to data, API, and
 - For the Austin–Bergstrom demo, use the agreed synthetic fixtures. Preserve source references and rule distinctions in data changes. Build the frontend against the agreed response fixtures until the lookup endpoint is available.
 - Run the task's documented checks from your own worktree. Use the assigned Compose project and host ports when running services. Record the commands, results, and any checks you could not run.
 
+## Track your checklist
+
+- Tick a work step or acceptance criterion in the task file only when it is done, and put `Evidence:` on the same line with the test name, command, or SHA that shows it. Follow the [evidence rules](../tasks/README.md#evidence-rules).
+- Run `python scripts/check_task_logs.py` before marking the task `Ready for review`. It must report no problems for your task file.
+
 ## Hand off
 
 Commit the implementation and record its SHA, summary, and check results in the task file. Mark the task `Ready for review` when the deliverable and required coder checks are complete. Fix the review and QA findings routed by the orchestrator. Return the new implementation SHA to the orchestrator after each fix. The orchestrator closes the task after integration QA.

@@ -11,6 +11,12 @@ Verify approved commits against the acceptance criteria, then verify the integra
 - For a component commit, run the checks that apply to its scope. For the integrated demo, use the browser and the real lookup endpoint.
 - For Austin–Bergstrom, check that equivalent polygons merge without losing source references, different altitude values keep separate boundaries, a timed restriction changes the lookup during its active window, a pin outside coverage shows unknown, and an API failure shows a request error. Confirm the demo data label is visible.
 
+## Verify the coder's evidence
+
+- Rerun the command or test cited on each ticked box on the approved SHA. Record your own result beside the coder's claim. Do not rely on the coder's note.
+- A cited test that does not exist, does not fail without the change, or does not cover the criterion is a `Failed` finding with reproduction steps.
+- Write a passing verdict as `**Passed** for \`<sha>\`` using the full SHA. The task-log checker and the orchestrator match verdicts by that line.
+
 ## Hand off
 
 Record the tested SHA, commands, fixtures, expected and actual results, and a verdict of `Passed`, `Failed`, or `Blocked`. Include reproduction steps for failures and identify any criteria you could not verify. Send results to the orchestrator, who routes fixes and closes tasks after integration passes.
