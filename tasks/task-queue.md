@@ -1,6 +1,6 @@
 # Task: Generate the assignment queue and agent briefs
 
-- **Status:** Ready for review
+- **Status:** Ready for QA
 - **Role:** Coder
 - **Owner:** Codex
 - **Dependencies:** `tasks/parallel-workflow.md`
@@ -46,9 +46,7 @@ Open issue: `AGENTS.md` is listed in the owned paths but needed no change.
 **Implementation SHA:** `3f3c160db47024fc0a1d09bdccb55a55942a709f`. It fixes review findings 1 and 2 on `400937e`. Findings 3 and 4 are deferred as follow-ups.
 
 - A plain `tasks/<name>.md` path in `Dependencies` now makes a task wait (`PLAIN_TASK_REF`). A path inside a longer one, such as `docs/tasks/other.md`, is ignored.
-- `--brief` accepts `tasks
-ame.md` and `.	asks
-ame.md`.
+- `--brief` accepts `tasks\name.md` and `.\tasks\name.md`.
 
 Before state `3fe2c17`, which holds only the two new tests: `test_a_plain_task_path_in_dependencies_still_makes_the_task_wait` failed, and `test_a_windows_style_task_path_selects_the_brief` failed for both spellings ("Unknown task"). After `3f3c160`: all 7 task-queue tests pass, all 114 tooling tests pass, and the task-log checker reports 0 problems. Not run: actionlint (the workflow is unchanged) and the hosted job. The approval below covers `400937e` only. This SHA needs a fresh review and QA.
 
@@ -74,6 +72,26 @@ Findings, none blocking:
 - Low. In `--worktrees` mode a merged but unclosed worktree's stale log overrides the main copy of the task. Visible, not wrong.
 
 Not run: the hosted task-log job (needs the PR) and actionlint (not installed locally; the coder's Docker run is not independently verified).
+
+### Follow-up review
+
+**Approved** for `3f3c160db47024fc0a1d09bdccb55a55942a709f`. This verdict is for the follow-up SHA only. It fixes findings 1 and 2 of the `400937e` review. Findings 3 and 4 stay deferred and were not reopened.
+
+Reviewed the cumulative diff against `110b9c290028c94eea273d6c14271338779e0e0c` and the delta `400937e..3f3c160` (script, test, `docs/task-queue.md`; all owned paths).
+
+Checks run by the reviewer:
+- `python -m unittest discover -s tests/tasks -p test_task_queue.py -v`: 7 pass.
+- `python -m unittest discover -s tests/tasks`: 114 pass.
+- `python scripts/check_task_logs.py`: 0 problems in 11 task logs.
+- Extracted `3fe2c17` (tests plus the `400937e` script) and ran the task-queue tests: 3 failures. `test_a_plain_task_path_in_dependencies_still_makes_the_task_wait` fails, and `test_a_windows_style_task_path_selects_the_brief` fails for both spellings. Both tests exercise their findings.
+- Ran `TASK_REF` and `PLAIN_TASK_REF` on 15 strings. `PLAIN_TASK_REF` matches only `tasks/a.md` and `./tasks/a.md`, including after a space, comma, or `(`. It does not match a URL, `docs/tasks/a.md`, `../tasks/a.md`, `foo-tasks/a.md`, `x\tasks/a.md`, `a/./tasks/a.md`, `tasks/sub/a.md`, or `tasks/../a.md`. A backticked or linked dependency matches both patterns, and `dict.fromkeys` over the combined list counts it once.
+- `--brief` normalisation: `\` becomes `/`, then one `./` and one `tasks/` are removed. The result is looked up as a key in the parsed `tasks` dict, so `..\x` or an absolute path gives "Unknown task" and cannot select another file or leave `tasks/`.
+
+Findings, none blocking:
+- Low. `tasks/task-queue.md` lines 49-51 (Follow-up implementation): the `--brief` spellings were written with `\t` and `\n` escapes, so the log shows a literal newline and tab instead of `tasks\name.md`. Replace with the real backslash paths. Task-log text only, not code.
+- Info. `PLAIN_TASK_REF` also matches the `tasks/a.md` prefix of `tasks/a.mdx`. Not realistic in these logs.
+
+Not run: the hosted task-log job (needs the PR) and actionlint (the workflow is unchanged in this delta).
 
 ## QA handoff
 
