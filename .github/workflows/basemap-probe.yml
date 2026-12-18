@@ -1,0 +1,29 @@
+name: Basemap probe
+
+# Checks that the OpenFreeMap style the app loads is up and well formed. The browser tests
+# stub this request, so nothing else notices an outage or a changed style.
+# It runs on a schedule and by hand, never on a PR: an outage outside this repository must not
+# block a merge. A failure emails the person who last edited the cron line.
+on:
+  schedule:
+    - cron: '41 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Probe the basemap style
+        run: python scripts/probe_basemap.py
