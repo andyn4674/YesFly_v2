@@ -185,6 +185,15 @@ class TaskQueueTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Approval is missing", result.stdout)
 
+    def test_task_log_workflow_publishes_the_queue_after_the_index(self):
+        workflow = (SCRIPT.parents[1] / ".github/workflows/task-logs.yml").read_text(encoding="utf-8")
+        index = workflow.index("check_task_logs.py --index")
+        queue = workflow.index("task_queue.py")
+        self.assertLess(index, queue)
+        step = workflow[queue:]
+        self.assertIn('>> "$GITHUB_STEP_SUMMARY"', step)
+        self.assertNotIn("--brief", step)
+
 
 if __name__ == "__main__":
     unittest.main()
