@@ -1,6 +1,6 @@
 # Make parallel task assignment and PR verification safer
 
-- **Status:** Ready for review
+- **Status:** Complete
 - **Role:** Coder
 - **Owner:** Orchestrator
 - **Baseline commit:** `ada11cc`
@@ -26,3 +26,13 @@ The first three starter regressions failed before the command existed. All five 
 ## Follow-up implementation
 
 Three new regressions reproduced the review findings before the fix. Claims now survive until close-out, an unavailable registered worktree stops assignment, and ports are compared by numeric value. All eight starter tests and all 106 task-tooling tests passed.
+
+**Approved** for `2e137e2c6efd96a02de34e3828fe82d49a3727d1`. The reviewer checked the cumulative diff and ran all eight starter tests.
+
+## QA handoff
+
+**Passed** for `2e137e2c6efd96a02de34e3828fe82d49a3727d1`. QA ran `python -B -m unittest discover -s tests/tasks -v` in the clean checkout and on a Git archive of the approved SHA. Both runs passed 106 tests. QA also verified the three before-state regression cases, checked the task logs and ports, ran actionlint, and verified GitHub's strict required checks for `main`. This task had no app Compose assignment.
+
+## Integration handoff
+
+The orchestrator accepted the verified tooling change. GitHub enforces the latest-base merge check through the existing ruleset. The repository changes go through the PR's required checks and human merge approval.
