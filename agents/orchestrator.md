@@ -31,16 +31,25 @@ Coordinate research, design, implementation, review, and QA for the Recreational
 3. Integrate the passing commits on an integration branch and send the integration SHA to QA for end-to-end checks with the real frontend-to-API connection and sample data. If conflict resolution changes implementation, route the changes through review and QA before accepting the integration result.
 4. Mark coding tasks complete after integration QA passes. Record the integrated commit and test results. Route failures to the responsible agent and keep affected tasks open.
    Before marking a task `Complete`, run `python scripts/check_task_logs.py` and confirm it reports no problems. It confirms there are no unticked boxes, that each ticked box cites evidence, that cited SHAs exist, and that an `Approved` and a `Passed` verdict name the same SHA. It cannot tell whether the evidence proves the criterion, so read a sample of the cited tests yourself.
-5. Update the index in [tasks/README.md](../tasks/README.md) in the same change as each status change. Then follow its worktree close-out steps for every completed coding task. Leave a worktree in place if it has uncommitted changes or its branch is not yet reachable from the integration target.
+5. Run `python scripts/check_task_logs.py --index` to see every task's status and verified SHA. It is generated from the task files, so there is nothing to update. Follow the worktree close-out steps in [tasks/README.md](../tasks/README.md) for every completed coding task. Leave a worktree in place if it has uncommitted changes or its branch is not yet reachable from the integration target.
 
 ## Brief a subagent
 
 When delegating with a tool that starts a fresh-context agent, the brief is the agent's only context. It does not inherit this conversation. Write each brief so the agent can start without asking. Use the same structure for every role.
 
+Create the worktree yourself before briefing a coder, and name its path in the brief. Commit the task file first. Set the task's baseline commit to the commit before it, and start the worktree at the commit that adds it (`<start-sha>`). Give the agent both SHAs and say why they differ. The automatic worktree isolation option was refused in a dry run on this Windows machine (a path-format check failed) and it created the worktree at the wrong commit. Creating it directly puts the agent on the agreed baseline:
+
+```text
+git worktree add -b <branch> .worktrees/<name> <start-sha>
+git -C .worktrees/<name> rev-parse HEAD        # must equal <start-sha>
+```
+
+Choose a Compose project name and host port that no open task uses, and record them in the task file. `scripts/check_task_logs.py` rejects a repeated project name or port among tasks that are not `Complete`, and it rejects port 8080, which the default stack uses. The agent's shell starts in the main checkout, so tell it to begin every shell command with `cd <worktree path> &&` and to use absolute paths for reads and writes. Tell it to read the task file and `AGENTS.md` from the worktree, not from the brief.
+
 ```text
 Role: <researcher | designer | coder | reviewer | qa>. Read agents/<role>.md.
 Task: tasks/<task>.md. Read it, AGENTS.md, and <feature spec path>.
-Work from: <worktree path>. Branch: <branch>. Base SHA: <sha>.   (coding, review, and QA only)
+Work from: <worktree path>. Branch: <branch>. Baseline: <baseline-sha> (in the task file). The worktree starts at <start-sha>, the commit that adds the task file.   (coding, review, and QA only)
 Scope: you may change <owned paths>. Do not change <shared interfaces or paths>.
 Goal: <one or two sentences>. Acceptance criteria are in the task file.
 Already settled: <decisions and rejected options the agent must not reopen>.

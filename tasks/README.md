@@ -1,21 +1,16 @@
 # Tasks
 
-One Markdown file per task. The orchestrator owns this index and the statuses below. Update the row when a task log changes status, and keep each row's status equal to the `Status` line in its task file. Statuses are defined in [AGENTS.md](../AGENTS.md#agent-instructions-and-task-tracking).
+One Markdown file per task. The `Status` line in each task file is the only record of its status. Statuses are defined in [AGENTS.md](../AGENTS.md#agent-instructions-and-task-tracking).
 
 ## Index
 
-| Task | Role | Status | Branch | Worktree | Verified SHA |
-| --- | --- | --- | --- | --- | --- |
-| [first-feature-research](first-feature-research.md) | Researcher | Complete | n/a | n/a | n/a |
-| [first-feature-design](first-feature-design.md) | Designer | Complete | n/a | n/a | n/a |
-| [first-feature-data](first-feature-data.md) | Coder — Data | Complete | `feature/aus-demo-data` | `.worktrees/aus-data` | see task log |
-| [first-feature-api](first-feature-api.md) | Coder — API | Complete | `feature/aus-demo-api` | `.worktrees/aus-api` | `ef62f83` |
-| [first-feature-frontend](first-feature-frontend.md) | Coder — Frontend | Complete | `feature/aus-demo-ui` | `.worktrees/aus-ui` | see task log |
-| [first-feature-integration](first-feature-integration.md) | Orchestrator | Complete | `feature/aus-demo` | `.worktrees/aus-integration` | `82ff69a` |
-| [flight-map-design-implementation](flight-map-design-implementation.md) | Coder — Frontend | Complete | `feature/flight-map-design` | `.worktrees/flight-map-design` | see task log |
-| [flight-map-feedback](flight-map-feedback.md) | Orchestrator | Ready | n/a | n/a | n/a |
+There is no stored index, so nothing needs updating when a status changes and parallel branches cannot conflict over one. Generate the current table from the task files:
 
-Rows marked "see task log" were not filled in when this index was created. Fill them from the task's QA handoff.
+```text
+python scripts/check_task_logs.py --index
+```
+
+It lists each task's title, role (or owner), status, branch, and the SHA from its latest `**Passed**` verdict, read from the header fields above the first `##` heading. The Task log checks workflow prints the same table in each run's summary.
 
 ## Task template
 
@@ -32,11 +27,12 @@ Copy this into `tasks/<short-name>.md`. Delete lines that do not apply to the ro
 
 Coding tasks only:
 
-- **Baseline commit:** <full SHA that contains the agreed interfaces>
+- **Baseline commit:** <full SHA of the commit that holds the agreed interfaces, taken before this task file is added>
+  The commit that adds this task file is the child of the baseline, and the worktree starts there. A task file cannot name its own commit.
 - **Branch:** `<branch>`
 - **Worktree:** `.worktrees/<name>` beneath the project root
 - **Owned paths:** <paths this task may change, including this task log>
-- **Compose project and port:** `<project name>`, `<host port>`
+- **Compose project and port:** `<project name>`, `<host port>` (unique among open tasks; not 8080)
 
 ## Objective
 
@@ -86,9 +82,11 @@ Work steps and acceptance criteria are checkboxes. The assigned agent ticks a bo
 - Every cited SHA must exist in the repository. Write `<sha>~1` for the parent of a commit.
 - A task in `Ready for review`, `Ready for QA`, or `Complete` has no unticked boxes. Remove or reword an item that no longer applies, and say why in the handoff.
 - A coding task in `Ready for QA` has an `**Approved** for \`<sha>\`` line in the review handoff. A coding task in `Complete` also has a `**Passed** for \`<sha>\`` line for the same SHA, in the QA handoff.
+- Commits made after an approved SHA that change only `tasks/` do not restart review or QA. Anything else does. QA checks this with `git diff --quiet <approved-sha> HEAD -- . ':(exclude)tasks'`.
+- Reviewers diff the implementation against the task's baseline commit. Expect the task file itself, and nothing else under `tasks/`, to differ between the baseline and the worktree's starting commit.
 - Evidence is a claim. The reviewer checks that the cited test exists and exercises the criterion. QA reruns the cited command on the approved SHA and records its own result.
 
-`scripts/check_task_logs.py` enforces the format rules and runs in the Task log checks workflow. Run it locally with `python scripts/check_task_logs.py`, and its own tests with `python -m unittest discover -s tests/tasks`. It checks form only. A well-formed but wrong note still needs a reviewer to catch it. Task logs written before this format have no checkboxes. The checker holds them to the status, SHA, and index rules but not the verdict rule.
+`scripts/check_task_logs.py` enforces the format rules, checks that open tasks do not share a Compose project name or host port, and runs in the Task log checks workflow. Run it locally with `python scripts/check_task_logs.py`, and its own tests with `python -m unittest discover -s tests/tasks`. It checks form only. A well-formed but wrong note still needs a reviewer to catch it. Task logs written before this format have no checkboxes. The checker holds them to the status, SHA, and index rules but not the verdict rule.
 
 ## Worktree close-out
 
