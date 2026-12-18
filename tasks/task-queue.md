@@ -1,6 +1,6 @@
 # Task: Generate the assignment queue and agent briefs
 
-- **Status:** Ready for review
+- **Status:** Ready for QA
 - **Role:** Coder
 - **Owner:** Codex
 - **Dependencies:** `tasks/parallel-workflow.md`
@@ -43,7 +43,26 @@ Open issue: `AGENTS.md` is listed in the owned paths but needed no change.
 
 ## Review handoff
 
-Pending.
+**Approved** for `400937eb587115b58d33e99fd036a34678b013dd`
+
+Base: `110b9c290028c94eea273d6c14271338779e0e0c`. The diff changes only the owned paths (the script, its test, the workflow, `docs/task-queue.md` and this log).
+
+Checks run by the reviewer:
+- `python -m unittest discover -s tests/tasks -p test_task_queue.py -v`: 5 pass.
+- `python -m unittest discover -s tests/tasks`: 112 pass.
+- `python scripts/check_task_logs.py`: 0 problems in 11 task logs.
+- At a detached checkout of `4867012`, the same test file fails with 9 failing subtests ("Task queue is not implemented yet"). The cited tests exist, and each exercises its criterion.
+- `python scripts/task_queue.py --worktrees` and `--brief tasks/task-queue.md` against real logs: the output is correct and names the exact SHA.
+
+Read `scripts/task_queue.py` in full. Handoff parsing ignores fenced examples and uses the latest match, and a verdict counts only when its SHA resolves to the implementation commit. A malformed log gives a message or exit 1, not a traceback. Table cells escape `|`, and task text only reaches git as a validated hex SHA or a task file name.
+
+Findings, none blocking:
+- Low. `scripts/task_queue.py:15`: `TASK_REF` matches a dependency only when it is backticked or a Markdown link. An unquoted `tasks/foo.md` in `Dependencies` is ignored, so a Ready task shows "Start" when it should be waiting. The checker is form-only, so nothing catches this. Suggest a note in `docs/task-queue.md`, or a "Dependencies not recognized" message.
+- Low. `scripts/task_queue.py:254`: `--brief tasks\task-queue.md` (Windows form, from tab-completion) fails with "Unknown task". Normalise `\` to `/`.
+- Low. `scripts/task_queue.py:21`: a quoted old verdict at the start of a line, after the current one, would win as the latest. Not a case in current logs.
+- Low. In `--worktrees` mode a merged but unclosed worktree's stale log overrides the main copy of the task. Visible, not wrong.
+
+Not run: the hosted task-log job (needs the PR) and actionlint (not installed locally; the coder's Docker run is not independently verified).
 
 ## QA handoff
 
