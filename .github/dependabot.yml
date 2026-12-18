@@ -20,3 +20,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # The app and CI run on Python 3.12. A newer minor version needs a deliberate move,
+    # because pinned dependencies such as Shapely may have no wheel for it yet.
+    ignore:
+      - dependency-name: python
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major
