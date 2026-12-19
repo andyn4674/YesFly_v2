@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
@@ -82,9 +83,9 @@ class RepoHelpers:
             run(self.repo, "merge", "-q", "--no-ff", "-m", f"merge {name}", name)
         return wt
 
-    def run_main(self, *args):
+    def run_main(self, *args, cwd=None):
         old = os.getcwd()
-        os.chdir(self.repo)
+        os.chdir(cwd or self.repo)
         self.addCleanup(lambda: os.chdir(old))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -146,6 +147,66 @@ class OnARealRepository(RepoHelpers, unittest.TestCase):
         self.commit("logs")
         self.run_main("--apply")
         self.assertIn("main", self.branches())
+
+
+    def test_a_finished_branch_you_are_on_is_kept_with_a_reason(self):
+        wt = self.branch_with_worktree("feature/done", merge=True)
+        self.log("done", "Complete", "feature/done")
+        self.commit("logs")
+        code, out = self.run_main("--apply", cwd=wt)
+        self.assertEqual(code, 0, out)
+        self.assertIn("feature/done", out)
+        self.assertIn("checked out", out)
+        self.assertIn("feature/done", self.branches())
+
+    def test_a_worktree_git_cannot_delete_is_kept_with_a_recovery_hint(self):
+        wt = self.branch_with_worktree("feature/done", merge=True)
+        self.log("done", "Complete", "feature/done")
+        self.commit("logs")
+        real_git = co.git
+
+        def refuse_removal(*args, cwd=None):
+            if args[:2] == ("worktree", "remove"):
+                return subprocess.CompletedProcess(
+                    args, 1, "", f"error: failed to delete '{args[2]}': Permission denied")
+            return real_git(*args, cwd=cwd)
+
+        with mock.patch.object(co, "git", refuse_removal):
+            code, out = self.run_main("--apply")
+        self.assertEqual(code, 1, out)
+        self.assertIn("another program", out)
+        self.assertIn("close_out.py --apply", out)
+        self.assertIn(wt.name, out)
+        self.assertIn("feature/done", self.branches())
+
+    def test_an_empty_leftover_folder_is_removed_but_a_full_one_is_not(self):
+        (self.repo / ".worktrees" / "ghost").mkdir(parents=True)
+        (self.repo / ".worktrees" / "full").mkdir()
+        (self.repo / ".worktrees" / "full" / "keep.txt").write_text("x", encoding="utf-8")
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+        self.assertIn("ghost", out)
+        self.assertTrue((self.repo / ".worktrees" / "ghost").exists())
+        self.run_main("--apply")
+        self.assertFalse((self.repo / ".worktrees" / "ghost").exists())
+        self.assertTrue((self.repo / ".worktrees" / "full" / "keep.txt").exists())
+
+    @unittest.skipUnless(os.name == "nt", "Windows refuses to delete a folder another process has open")
+    def test_a_folder_another_process_holds_open_is_kept_then_removed_once_released(self):
+        wt = self.branch_with_worktree("feature/done", merge=True)
+        self.log("done", "Complete", "feature/done")
+        self.commit("logs")
+        holder = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], cwd=wt)
+        self.addCleanup(holder.kill)
+        code, out = self.run_main("--apply")
+        self.assertEqual(code, 1, out)
+        self.assertIn("another program", out)
+        holder.kill()
+        holder.wait()
+        code, out = self.run_main("--apply")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.branches(), {"main"})
+        self.assertFalse(wt.exists())
 
 
 class PostMergeHook(RepoHelpers, unittest.TestCase):
