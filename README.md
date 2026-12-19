@@ -56,6 +56,16 @@ python -m pytest tests/e2e --base-url http://127.0.0.1:8080 --tracing retain-on-
 
 Use the port assigned to your Compose stack if it differs from 8080. The browser suite uses the generated Austin dataset and the real lookup endpoint. On failure, find the trace and screenshot in `test-results/`. GitHub Actions runs the three Compose component suites and the browser suite on PRs to `main` and pushes to `main`. Download the failure artifacts from the workflow run. QA still verifies the reviewed commit and records its verdict in the task log.
 
+### Visual review
+
+For PRs that affect the map or its demo inputs, open the **Austin visual review** check and use **Download six screenshots** in the run summary. The packet includes `commit.txt` with the exact PR head SHA and PNGs of the initial map, a restriction result, and unknown coverage at desktop and mobile sizes. The fixed basemap style keeps the captures independent of live tiles. The lookup uses the real API and synthetic Austin data. Use the screenshots alongside the [design handoff](docs/austin-map-design.md) for manual review.
+
+With the Compose app running and the Playwright dependencies installed, generate the same views locally. Substitute your assigned port if needed.
+
+```sh
+python -m pytest tests/e2e/visual_review.py --base-url http://127.0.0.1:8080 --output test-results/visual-review
+```
+
 ### Task log checks
 
 Task logs under `tasks/` follow the format and evidence rules in [tasks/README.md](tasks/README.md). These commands need only Python 3.12 and Git, not Docker. Run them from the repository root.
