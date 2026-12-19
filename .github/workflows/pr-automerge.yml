@@ -1,0 +1,75 @@
+name: PR automerge
+
+# Adding the automerge label is the human's approval to merge. It turns on auto-merge, which waits
+# for the required checks. A push to main brings every labeled PR that fell behind up to date.
+# The ruleset requires a branch to be current, and GITHUB_TOKEN updates start no workflow runs,
+# so scripts/keep_prs_current.py dispatches the required workflows on each updated branch.
+#
+# The label jobs use pull_request_target so they run this file from main, and they never check
+# out or run code from the PR. PR data reaches the shell only through environment variables.
+on:
+  pull_request_target:
+    types: [labeled, unlabeled]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pr-automerge-${{ github.event_name }}-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  arm:
+    if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'labeled' && github.event.label.name == 'automerge' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Turn on auto-merge
+        run: gh pr merge "$PR_NUMBER" --repo "$REPO" --auto --merge
+
+  disarm:
+    if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'unlabeled' && github.event.label.name == 'automerge' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Turn off auto-merge
+        run: gh pr merge "$PR_NUMBER" --repo "$REPO" --disable-auto
+
+  keep-current:
+    if: ${{ github.event_name != 'pull_request_target' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Update labeled PRs that fell behind
+        run: python scripts/keep_prs_current.py
