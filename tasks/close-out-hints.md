@@ -1,6 +1,6 @@
 # Task: Make close-out explain a worktree it cannot remove
 
-- **Status:** Ready for review
+- **Status:** In progress
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** none
@@ -47,7 +47,19 @@ Not run: the task-log checker and the hosted checks, which need the commit. Not 
 
 ## Review handoff
 
-Pending.
+**Changes requested** on `f66e7d4e315fae044306f0d4208c8514e87c37a7`.
+
+Diffed against `6dbb123`. Checks run by the reviewer: `python -m unittest tests.tasks.test_close_out -v` 23 pass (including the Windows holder-process test); `python -m unittest discover -s tests/tasks` 118 pass; `python scripts/check_task_logs.py` 0 problems. At `eac8323` extracted with `git archive` into a temp directory and run with `python -I`, the four cited tests fail (23 run, 4 failures). The cited tests exist and exercise their criteria.
+
+Findings:
+
+1. **High, data loss.** `empty_leftovers` in `scripts/close_out.py` uses `base.rglob("*")` and excludes only folders that exactly equal a registered worktree path. It therefore descends into registered worktrees and returns empty folders inside them. With `--apply`, `main` runs `rmdir` on them. Reproduction: `empty_leftovers(root, [root/".worktrees"/"wt"])` with `.worktrees/wt/src/emptysub` and `.worktrees/wt/build` (both empty) returns both. They would be removed from a live worktree, for example an empty `build` or `node_modules/x` directory that a tool expects. This breaks the criterion "a leftover directory, and only an empty one" and the requirement to never touch a registered worktree. Expected: only direct children of `.worktrees` (or, for branches containing `/`, only folders with no registered worktree at or below them and none above them) are candidates, and nothing inside a registered worktree is. Add a test with an empty subfolder inside a live worktree.
+2. **Low.** The folder sweep prints `kept empty folder ...` with a trailing `. ` when the error text does not match `LOCKED`. Cosmetic.
+3. **Low, test gap.** No test covers the sweep with a branch name containing `/` (nested `.worktrees/feature/x`) or an empty parent of a registered worktree.
+
+Otherwise fine: `decide` reports `current` only when no other reason applies. `gather` now lists the checked-out branch, `current` is False for a detached HEAD, and the base branch is still skipped first. Exit codes are 1 for a failed removal and 0 for a kept current branch. LOCKED markers are lower-cased against lower-cased stderr.
+
+The reworded criterion 1 hides no gap. Skipping the branch already existed, so reporting it is the new behavior.
 
 ## QA handoff
 
