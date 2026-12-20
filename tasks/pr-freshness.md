@@ -1,6 +1,6 @@
 # Task: Keep labeled PRs current and merge them on request
 
-- **Status:** Ready for review
+- **Status:** Ready for QA
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** none
@@ -81,6 +81,29 @@ Findings:
 Test evidence is adequate for the stated criteria, but the workflow tests are string matches and do not evaluate the `if` conditions.
 
 Requested before approval: finding 1, with its test. List findings 2 and 3 in the post-merge proof plan.
+
+### Review of the follow-up
+
+**Approved** for `bc602f162114f6d83ad0960b441746fe87eb88c6`. This verdict is for the follow-up SHA and answers the earlier **Changes requested** on `83048065`. Reviewed `git diff 6dbb123 bc602f1` with attention to `git diff 83048065 bc602f1`; the later commit `31948f7` only changes this task log.
+
+Evidence checked myself:
+- `python -m unittest tests.tasks.test_keep_prs_current -v`: 18 pass. `python -m unittest discover -s tests/tasks`: 132 pass (60 s). `python scripts/check_task_logs.py`: 0 problems in 13 task logs. actionlint 1.7.12 through Docker: exit 0, no findings.
+- `git archive a6e0b7c` into an empty temp directory, run with `python -I -m unittest discover`: 18 run, 13 errors (the new `sleep` argument) and 2 failures (`test_keep_current_runs_only_from_main_even_when_dispatched_by_hand`, `test_removing_the_label_turns_auto_merge_off_with_the_same_permissions_as_turning_it_on`). The new tests fail before the fix and pass after.
+- Not verified: any hosted behavior, and the 202 behavior itself (I did not re-fetch the docs; I rely on the coder's confirmation, which the orchestrator marked settled).
+
+Breaking attempts against `head_moved`:
+- `gh pr view` fails or returns garbage on every poll: a failed call is skipped, and garbage maps to `old`, so it polls 12 times and returns `""`. The PR is reported failed and nothing is dispatched. Safe.
+- The head moves twice, or someone else pushes: any change from the listed head counts as moved, and the dispatch targets the branch name, so it runs on the current head. Acceptable.
+- Listing's `headRefOid` is stale (the head changed between listing and update-branch): the first poll sees a different head and dispatches at once. The same early dispatch happens when an unrelated push lands while the PR is still behind and `update-branch` is still merging in the background. Low; narrow window, and a later push to `main` or a manual run repairs it.
+- Timeout: `main` prints a failure, sets the failed flag, `continue`s past the dispatch loop, and exits 1. Covered by `test_a_head_that_never_moves_is_a_failure_and_dispatches_nothing`.
+- Time budget: 11 sleeps of 5 s is about 55 s plus `gh` latency per stuck PR, so about 10 stuck PRs would reach the 10 minute job timeout, which cancels the rest. A healthy update normally moves within a few seconds. Low; the next push retries.
+
+Workflow: `keep-current` is gated on `github.ref == 'refs/heads/main'` and not `pull_request_target`. `disarm` has the same write grants as `arm`. No `${{ }}` reaches a `run:` and there is no checkout in the `pull_request_target` jobs. Unchanged otherwise. The workflow tests remain string matches and do not evaluate the `if` expressions.
+
+Findings:
+1. **Low.** The stale-listing early dispatch described above. A cheap hardening would be to re-read the head just before `update-branch` and use that as `old`. Not a blocker.
+2. **Low.** The wait budget against the 10 minute timeout. Not a blocker.
+3. **Open, hosted, for the post-merge proof.** Whether dispatched runs satisfy the required checks; whether an auto-merge made with `GITHUB_TOKEN` fires the `push: main` run; whether `update-branch` with `GITHUB_TOKEN` can merge a `main` that changed workflow files; whether `--disable-auto` works with the granted permissions. I cannot establish these from the files.
 
 ## QA handoff
 
