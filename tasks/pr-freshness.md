@@ -1,6 +1,6 @@
 # Task: Keep labeled PRs current and merge them on request
 
-- **Status:** In progress
+- **Status:** Ready for review
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** none
@@ -49,6 +49,16 @@ Checks run:
 - `python scripts/keep_prs_current.py --dry-run` with the real `gh`: authenticated, exits 0, reports no PR with the label.
 
 Not proven, and cannot be before merge: `pull_request_target` and `workflow_dispatch` run workflow files from `main`. After merge, create the `automerge` label, then label a real PR that is approved and prove three things: auto-merge arms, a PR that falls behind is updated, and the dispatched `task-logs` and `regression` runs satisfy the required checks so it merges. If the third fails, the fallback is a token that can trigger workflows, such as a fine-grained personal access token stored as a secret. That needs the human's decision.
+
+### Follow-up implementation
+
+**Implementation SHA:** `bc602f162114f6d83ad0960b441746fe87eb88c6`. It answers the review of `83048065`. The failing tests are `a6e0b7c`.
+
+- **Medium, fixed.** `gh pr update-branch` answers `202 Accepted`, which I confirmed in GitHub's REST documentation through Context7, so the branch can still be at its old head when the script dispatches. The script now polls `gh pr view --json headRefOid` until the head differs from the one it listed, then dispatches. A head that does not move after 12 tries, 5 seconds apart, is reported as a failure for that PR and nothing is dispatched for it.
+- **Low, fixed.** `keep-current` runs only when `github.ref` is `refs/heads/main`, so a manual dispatch from another branch cannot run that branch's code with the write grants. `disarm` now has the same permissions as `arm` (`contents: write`, `pull-requests: write`), because the reviewer could not confirm that `contents: read` is enough for `--disable-auto`. Unreadable listing output and a `--label` with no value now fail cleanly with exit 1 and 2. A full page of 100 results prints a warning that more may exist.
+- **Unproven, as before.** Whether dispatched runs satisfy the required checks, whether a merge made by auto-merge starts the `push` run on `main`, and whether `update-branch` with the workflow token can merge a `main` that changed workflow files. These can only be tested after merge and are listed in the earlier handoff.
+
+Before state `a6e0b7c`, which holds only the tests: 13 of the 18 tests errored (the new `sleep` argument did not exist) and 2 failed (the workflow permissions and the ref guard). After `bc602f1`: all 18 pass, all 132 tooling tests pass, the task-log checker reports 0 problems, actionlint 1.7.12 reports nothing, and `keep_prs_current.py --dry-run` with the real `gh` exits 0. The approval, if any, covers this SHA only.
 
 ## Review handoff
 
