@@ -1,6 +1,6 @@
 # Task: Make close-out explain a worktree it cannot remove
 
-- **Status:** Ready for QA
+- **Status:** Complete
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** none
@@ -86,8 +86,32 @@ Not run: the hosted checks.
 
 ## QA handoff
 
-Pending.
+**Passed** for `c12b280ff162f9caf8ad837396237cf9d0c55795`
+
+Approved SHA: `c12b280ff162f9caf8ad837396237cf9d0c55795`. Checked-out HEAD: `f8c9f5f7ddf2b765e1125f679a07a83476180341`. `git diff --quiet c12b280ff162f9caf8ad837396237cf9d0c55795 HEAD -- . ':(exclude)tasks'` exits 0, so only `tasks/` differs.
+
+Commands and results (Windows, Python on win32):
+- `python -m unittest tests.tasks.test_close_out -v`: 26 tests, OK. The holder-process test `test_a_folder_another_process_holds_open_is_kept_then_removed_once_released` ran, not skipped.
+- `python -m unittest discover -s tests/tasks -p test_close_out.py`: not run separately. The full discover run below covers it.
+- `python -m unittest discover -s tests/tasks`: 121 tests, OK.
+- `python scripts/check_task_logs.py`: 0 problems in 13 task logs.
+- Before states, from `git archive` extracted to a scratch directory and run with `python -I -m unittest discover -s <tmp>/tests/tasks -p test_close_out.py`: `eac8323` gives 23 run, 4 failures (the four cited tests). `222b29a` gives 26 run, 3 failures (the three cited tests). Each failure is the cited test.
+- Throwaway repository in a scratch directory (never `--apply` here): a merged clean branch with worktree `.worktrees/done`, an unmerged live worktree `.worktrees/live` containing an empty `build/`, and an empty `.worktrees/ghost`. Dry run listed the done branch and worktree and `ghost`, and kept `feat/live`. `--apply` removed the done branch and worktree and `ghost`, kept `feat/live`, and left `live/build/` in place. Exit 0.
+- Windows holder: a merged branch whose worktree `.worktrees/held` was held open by a Python process started with its working directory there. `--apply` printed `Permission denied` for `git worktree remove`, kept the branch, printed the "another program may have ... open" hint with the path and the rerun command, and exited 1. After the holder was stopped, a rerun of `--apply` removed the branch and the folder and exited 0. The first holder attempt exited at once because of argument quoting, so it is not counted.
+- `python scripts/close_out.py` (dry run) in this worktree: prints two kept lines and exits 0. Worktree list, branches, `git status --porcelain`, and HEAD are unchanged before and after.
+
+Criteria checked: criterion 1 (finished branch checked out here kept with a reason) by the `eac8323` before state and the `f66e7d4` test pass; criterion 2 (permission hint, path, exit 1, branch kept, rerun succeeds) by the holder run; criterion 3 (empty leftover removed, a full one kept) by the throwaway repository `ghost` case and the leftover tests. The live-worktree empty `build/` case is covered by the throwaway repository and `test_empty_folders_inside_a_live_worktree_are_never_removed`.
+
+Issues (cosmetic, no action required for the verdict):
+- When the holder blocks the removal, the leftover-folder line repeats the lock text: "The process cannot access the file because it is being used by another process. another program may have ... open." The first line already gives the hint. Clear, but redundant.
+
+Not run: Docker Compose (no Compose assignment for this task). Hosted checks, which need the commit on the remote.
 
 ## Integration handoff
 
-Pending.
+The orchestrator accepted `c12b280ff162f9caf8ad837396237cf9d0c55795`, which has a recorded `Approved` and `Passed` for the same SHA. Commits after it change only `tasks/`. Two earlier reviews found real problems that are now fixed: the first sweep could have removed empty folders inside a live worktree, and the first fix over-reached and was caught by the existing tests. QA ran close-out against a throwaway repository, including a worktree held open by another process on Windows, and the hint, the exit code and the rerun behaved as specified.
+
+Deferred, all minor:
+- A junction under `.worktrees/` that points to an empty folder outside it would be listed as a leftover. Removing it removes only the link.
+- No test covers path case or slash differences, or junctions. The reviewer's probe showed the cases work.
+- When a held-open folder blocks the leftover sweep, the message repeats the lock text before adding the hint.
