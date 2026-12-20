@@ -1,6 +1,6 @@
 # Task: Make close-out explain a worktree it cannot remove
 
-- **Status:** Ready for review
+- **Status:** Ready for QA
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** none
@@ -68,6 +68,21 @@ Findings:
 Otherwise fine: `decide` reports `current` only when no other reason applies. `gather` now lists the checked-out branch, `current` is False for a detached HEAD, and the base branch is still skipped first. Exit codes are 1 for a failed removal and 0 for a kept current branch. LOCKED markers are lower-cased against lower-cased stderr.
 
 The reworded criterion 1 hides no gap. Skipping the branch already existed, so reporting it is the new behavior.
+
+### Follow-up review
+
+**Approved** for `c12b280ff162f9caf8ad837396237cf9d0c55795`. This is the verdict for the follow-up SHA; the earlier **Changes requested** on `f66e7d4` stands for that SHA.
+
+Diffed against `6dbb123`, with attention to `f66e7d4..c12b280`. Checks run by the reviewer: `python -m unittest tests.tasks.test_close_out -v` 26 pass; `python -m unittest discover -s tests/tasks` 121 pass; `python scripts/check_task_logs.py` 0 problems. At `222b29a` (`git archive` into a temp directory, `python -I`), 26 run and the 3 new tests fail. The earlier High finding is fixed: nothing at or under a registered worktree is a candidate, and the main checkout (equal to or a parent of `.worktrees`) is dropped from the protected set so it cannot make the sweep return nothing. The dry run and `--apply` use the same `empty_leftovers` list.
+
+Own probe (Windows, temp repo layout): with the main checkout and `.worktrees/feature/x` registered, only the empty sibling `feature/ghost` is listed, not `x/build`. Upper-case, forward-slash registered paths gave the same result. An empty registered worktree folder and an empty parent of a registered worktree are protected or kept as expected. A junction to a live worktree is protected. The protected set is empty only when git reports no linked worktrees, which then protects nothing inside `.worktrees`, as intended.
+
+Findings:
+
+1. **Low, no action required.** A junction under `.worktrees` that points to an empty folder outside is listed as an empty leftover. `rmdir` on a junction removes only the link, so no data is lost. No test covers symlinks or junctions.
+2. **Low, test gap.** The nested-name test covers `feature/ghost` beside a live `feature/x`, but no test covers case or slash differences in registered paths. The probe above shows they work.
+
+Not run: the hosted checks.
 
 ## QA handoff
 
