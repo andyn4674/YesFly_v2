@@ -1,6 +1,6 @@
 # Task: Keep labeled PRs current and merge them on request
 
-- **Status:** Ready for review
+- **Status:** In progress
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** none
@@ -52,7 +52,25 @@ Not proven, and cannot be before merge: `pull_request_target` and `workflow_disp
 
 ## Review handoff
 
-Pending.
+**Changes requested** on `83048065ec836c05114237bc724427ab0d0ed468`. Diffed against baseline `6dbb123217db0dd19e6dd0d44617d5c3b7abaaea` (and read the task-log-only follow-up `3cbc228`).
+
+Evidence checked myself:
+- `python -m unittest tests.tasks.test_keep_prs_current -v`: 12 pass. `python -m unittest discover -s tests/tasks`: 126 pass. `python scripts/check_task_logs.py`: 0 problems in 13 task logs.
+- `git archive 6d4f6bc` into an empty temp directory, run with `python -I -m unittest discover -s <tmp>/tests/tasks -p test_keep_prs_current.py`: 9 errors. Eight `NotImplementedError` from the stub and one `FileNotFoundError` in `AutomergeWorkflow.setUpClass`, so the four workflow tests error because the workflow file is absent. All cited tests exist and fail before the implementation. `task-logs.yml` and `regression.yml` both have `workflow_dispatch`.
+- Not run: actionlint (Docker not used by me) and any hosted behavior. Coder's actionlint result is unverified by me.
+
+Findings:
+
+1. **Medium, `scripts/keep_prs_current.py:145-152`. Dispatch may run on the pre-update head.** `gh pr update-branch` wraps the REST "update a pull request branch" call, which I recall answering `202 Accepted` while the merge happens in the background. I did not re-fetch the docs for this. The script then immediately runs `gh workflow run ... --ref <branch>`, so the dispatched runs can start on the old head. Required checks attach to the head SHA, so the new head would still be missing `task-logs` and `regression`, and the PR would stall again. The tests cannot show this, because the stand-in `gh` answers instantly. Expected fix: after a successful update, wait until the branch head changes (for example poll `gh pr view <n> --json headRefOid` with a bounded timeout), then dispatch, and report a timeout as a failure. Add a test with a stand-in whose head changes on the second poll.
+2. **Medium, unproven, workflow design.** Whether dispatched `workflow_dispatch` runs satisfy the required checks `task-logs` and `regression` cannot be established from the files. What I can see: both workflows accept `workflow_dispatch`, and neither job has an `if` that excludes that event, so a dispatched run should produce check runs with the same job names. What I cannot see: how the ruleset matches checks, or whether a check from a dispatch event on the branch counts as the PR's check. Also unverifiable: (a) whether a merge made by auto-merge that was armed with `GITHUB_TOKEN` fires the `push: main` trigger, since events caused by `GITHUB_TOKEN` generally start no runs. If not, the keep-current job would never fire after a labeled PR merges. `workflow_dispatch` is the manual fallback. (b) whether `update-branch` with `GITHUB_TOKEN` can merge in a `main` that changed files under `.github/workflows` without a `workflows` permission, which would fail on exactly this kind of PR. Both belong in the post-merge proof list.
+3. **Low, `.github/workflows/pr-automerge.yml:66`. `workflow_dispatch` from any branch checks out that branch** and runs its `scripts/keep_prs_current.py` with `contents`, `pull-requests`, and `actions` write. Dispatching requires write access, so no new privilege, but a guard such as `github.ref == 'refs/heads/main'` on `keep-current` would make it explicit.
+4. **Low, `scripts/keep_prs_current.py`. Robustness.** Non-JSON `gh` output raises `JSONDecodeError`, a missing key raises `KeyError`, and a trailing `--label` raises `IndexError`. All end in a traceback with non-zero exit, so none is silent. `--limit 100` truncates silently. A branch name starting with `-` is safe: `--ref` takes it as a value and git refuses such branch names. Gh failures, empty output (treated as `[]`), forks, and drafts are handled and tested. No test covers branch names or malformed output.
+5. **Info, security: no blocking issue.** No PR-controlled string reaches a shell: PR number and repo go through `env` and are quoted, and no `${{ }}` appears in any `run:`. `pull_request_target` jobs have no checkout. `arm` and `disarm` match `label.name` exactly and the action, so unlabeling any other label does nothing. Top-level `permissions: {}`, with per-job grants. `persist-credentials: false` on the checkout. `disarm` has only `contents: read`. I could not confirm that is enough for `--disable-auto`. A permissions failure would show as a red job.
+6. **Info, concurrency.** Group `pr-automerge-<event>-<pr or main>` with no cancellation serializes label events per PR. Push and manual dispatch runs are in separate groups and may overlap. This is harmless, since a second update-branch is a no-op once the PR is current.
+
+Test evidence is adequate for the stated criteria, but the workflow tests are string matches and do not evaluate the `if` conditions.
+
+Requested before approval: finding 1, with its test. List findings 2 and 3 in the post-merge proof plan.
 
 ## QA handoff
 
