@@ -191,6 +191,42 @@ class OnARealRepository(RepoHelpers, unittest.TestCase):
         self.assertFalse((self.repo / ".worktrees" / "ghost").exists())
         self.assertTrue((self.repo / ".worktrees" / "full" / "keep.txt").exists())
 
+
+    def test_empty_folders_inside_a_live_worktree_are_never_removed(self):
+        wt = self.branch_with_worktree("feature/open", merge=False)
+        (wt / "build").mkdir()
+        (wt / "src" / "emptysub").mkdir(parents=True)
+        (wt / "src" / "keep.py").write_text("x", encoding="utf-8")
+        self.log("open", "In progress", "feature/open")
+        self.commit("logs")
+        code, out = self.run_main("--apply")
+        self.assertEqual(code, 0, out)
+        self.assertTrue((wt / "build").is_dir())
+        self.assertTrue((wt / "src" / "emptysub").is_dir())
+        self.assertNotIn("build", out)
+
+    def test_a_leftover_beside_a_live_nested_worktree_is_removed_but_the_live_one_is_not(self):
+        wt = self.branch_with_worktree("feature/open", merge=False)
+        (wt / "build").mkdir()
+        (self.repo / ".worktrees" / "feature" / "ghost").mkdir()
+        self.log("open", "In progress", "feature/open")
+        self.commit("logs")
+        self.run_main("--apply")
+        self.assertFalse((self.repo / ".worktrees" / "feature" / "ghost").exists())
+        self.assertTrue((wt / "build").is_dir())
+        self.assertTrue(wt.is_dir())
+
+    def test_a_failed_sweep_message_has_no_dangling_punctuation(self):
+        (self.repo / ".worktrees" / "ghost").mkdir(parents=True)
+        def refuse(path):
+            raise OSError(5, "Something unexpected")
+
+        with mock.patch.object(Path, "rmdir", refuse):
+            code, out = self.run_main("--apply")
+        self.assertEqual(code, 1, out)
+        self.assertIn("kept     empty folder", out)
+        self.assertFalse(out.rstrip().endswith("."), out)
+
     @unittest.skipUnless(os.name == "nt", "Windows refuses to delete a folder another process has open")
     def test_a_folder_another_process_holds_open_is_kept_then_removed_once_released(self):
         wt = self.branch_with_worktree("feature/done", merge=True)
