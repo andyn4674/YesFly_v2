@@ -4,23 +4,29 @@ A PR is handled only when it is open, not a draft, from this repository, carries
 (default: automerge), and GitHub reports it as BEHIND the base branch. The ruleset requires a
 branch to be current before it merges, so a PR that falls behind would otherwise wait forever.
 
-After `gh pr update-branch`, the script dispatches the required workflows on the PR's branch.
-A branch updated with GITHUB_TOKEN starts no workflow runs by itself, and workflow_dispatch is
-the exception GitHub documents. The dispatched runs report on the new head commit.
+After `gh pr update-branch`, the script waits until the PR's head commit changes, then dispatches
+the required workflows on the PR's branch. GitHub answers update-branch with 202 Accepted, so the
+branch can still be at its old head for a few seconds, and a run dispatched then would report on
+the wrong commit. A branch updated with GITHUB_TOKEN starts no workflow runs by itself, and
+workflow_dispatch is the exception GitHub documents. A head that does not move in time is a failure.
 
 Usage, with gh authenticated:
   python scripts/keep_prs_current.py             update every PR that is behind
   python scripts/keep_prs_current.py --dry-run   list what would be updated
   python scripts/keep_prs_current.py --label x   use another label
-Exit status is 1 when listing, updating or dispatching failed for any PR.
+Exit status is 1 when listing, updating, waiting or dispatching failed for any PR, and 2 for bad usage.
 """
 
 import json
 import subprocess
 import sys
+import time
 
 LABEL = "automerge"
 REQUIRED_WORKFLOWS = ("task-logs.yml", "regression.yml")
+PAGE = 100
+HEAD_ATTEMPTS = 12
+HEAD_DELAY = 5
 
 
 def run_gh(*args):
@@ -41,22 +47,50 @@ def skip_reason(item):
     return ""
 
 
-def main(argv, gh=None):
+def head_moved(gh, number, old, sleep):
+    """Poll until the PR's head commit is no longer `old`. Returns the new head, or "" on timeout."""
+    for attempt in range(HEAD_ATTEMPTS):
+        code, text = gh("pr", "view", str(number), "--json", "headRefOid")
+        if code == 0:
+            try:
+                head = json.loads(text)["headRefOid"]
+            except (ValueError, KeyError, TypeError):
+                head = old
+            if head != old:
+                return head
+        if attempt + 1 < HEAD_ATTEMPTS:
+            sleep(HEAD_DELAY)
+    return ""
+
+
+def main(argv, gh=None, sleep=time.sleep):
     gh = gh or run_gh
     args = argv[1:]
     dry_run = "--dry-run" in args
-    label = args[args.index("--label") + 1] if "--label" in args else LABEL
+    label = LABEL
+    if "--label" in args:
+        position = args.index("--label") + 1
+        if position >= len(args) or args[position].startswith("-"):
+            print("--label needs a value")
+            return 2
+        label = args[position]
 
     code, text = gh("pr", "list", "--state", "open", "--label", label,
-                    "--json", "number,isDraft,mergeStateStatus,headRefName,isCrossRepository",
-                    "--limit", "100")
+                    "--json", "number,isDraft,mergeStateStatus,headRefName,headRefOid,isCrossRepository",
+                    "--limit", str(PAGE))
     if code != 0:
         print(f"Could not list pull requests: {text}")
         return 1
-    prs = json.loads(text or "[]")
+    try:
+        prs = json.loads(text or "[]")
+    except ValueError:
+        print(f"Could not read the pull request list: unreadable output {text[:80]!r}")
+        return 1
     if not prs:
         print(f"No open PR carries the {label} label.")
         return 0
+    if len(prs) >= PAGE:
+        print(f"Only the first {PAGE} labeled PRs were listed; more may exist.")
 
     failed = False
     for item in prs:
@@ -73,6 +107,10 @@ def main(argv, gh=None):
                 failed = True
                 continue
             print(f"updated  #{number}")
+            if not head_moved(gh, number, item["headRefOid"], sleep):
+                print(f"failed   #{number}: the branch head did not move after update-branch")
+                failed = True
+                continue
             for workflow in REQUIRED_WORKFLOWS:
                 code, text = gh("workflow", "run", workflow, "--ref", branch)
                 if code != 0:

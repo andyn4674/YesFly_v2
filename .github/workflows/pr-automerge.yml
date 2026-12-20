@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: read
+      contents: write
       pull-requests: write
     env:
       GH_TOKEN: ${{ github.token }}
@@ -52,7 +52,8 @@ jobs:
         run: gh pr merge "$PR_NUMBER" --repo "$REPO" --disable-auto
 
   keep-current:
-    if: ${{ github.event_name != 'pull_request_target' }}
+    # A manual dispatch from another branch must not run that branch's code with these grants.
+    if: ${{ github.event_name != 'pull_request_target' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
