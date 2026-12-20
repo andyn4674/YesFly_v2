@@ -125,10 +125,19 @@ def empty_leftovers(root, registered):
     base = Path(root) / ".worktrees"
     if not base.is_dir():
         return []
-    taken = {Path(path).resolve() for path in registered}
+    # The main checkout is registered too, and it contains .worktrees, so it does not count as one
+    # of the worktrees to protect.
+    here = base.resolve()
+    taken = {tree for tree in (Path(path).resolve() for path in registered)
+             if tree != here and tree not in here.parents}
+
+    def inside_a_worktree(folder):
+        resolved = folder.resolve()
+        return any(resolved == tree or tree in resolved.parents for tree in taken)
+
     return sorted(
         folder for folder in base.rglob("*")
-        if folder.is_dir() and not any(folder.iterdir()) and folder.resolve() not in taken
+        if folder.is_dir() and not inside_a_worktree(folder) and not any(folder.iterdir())
     )
 
 
@@ -174,7 +183,8 @@ def main(argv):
             try:
                 folder.rmdir()
             except OSError as error:
-                print(f"kept     empty folder {folder}: {error.strerror}. {removal_hint(error.strerror or '', folder)}")
+                hint = removal_hint(error.strerror or "", folder)
+                print(f"kept     empty folder {folder}: {error.strerror}" + (f". {hint}" if hint else ""))
                 exit_code = 1
             else:
                 print(f"removed  empty folder {folder}")
