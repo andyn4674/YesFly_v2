@@ -19,6 +19,7 @@ def pr(number, state="BEHIND", draft=False, fork=False, branch=None):
         "isDraft": draft,
         "mergeStateStatus": state,
         "headRefName": branch or f"chore/pr-{number}",
+        "headRefOid": f"old{number}",
         "isCrossRepository": fork,
     }
 
@@ -26,8 +27,10 @@ def pr(number, state="BEHIND", draft=False, fork=False, branch=None):
 class FakeGh:
     """Records every gh call. `failing` holds argument prefixes that should fail."""
 
-    def __init__(self, prs, failing=()):
+    def __init__(self, prs, failing=(), heads=None):
         self.prs, self.failing, self.calls = prs, [tuple(f) for f in failing], []
+        # Successive head SHAs a PR reports after update-branch. The last one repeats.
+        self.heads = heads or {}
 
     def __call__(self, *args):
         self.calls.append(args)
@@ -35,16 +38,19 @@ class FakeGh:
             return 1, "boom"
         if args[:2] == ("pr", "list"):
             return 0, json.dumps(self.prs)
+        if args[:2] == ("pr", "view"):
+            seen = self.heads.setdefault(int(args[2]), ["new" + args[2]])
+            return 0, json.dumps({"headRefOid": seen.pop(0) if len(seen) > 1 else seen[0]})
         return 0, ""
 
     def writes(self):
-        return [call for call in self.calls if call[:2] != ("pr", "list")]
+        return [call for call in self.calls if call[:2] not in (("pr", "list"), ("pr", "view"))]
 
 
 def run(gh, *argv):
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
-        code = kpc.main(["keep_prs_current.py", *argv], gh=gh)
+        code = kpc.main(["keep_prs_current.py", *argv], gh=gh, sleep=lambda seconds: None)
     return code, out.getvalue()
 
 
@@ -114,6 +120,48 @@ class KeepPrsCurrent(unittest.TestCase):
         self.assertIn("would update #8", out)
 
 
+    def test_dispatch_waits_until_the_branch_head_has_moved(self):
+        gh = FakeGh([pr(5)], heads={5: ["old5", "old5", "new5"]})
+        code, out = run(gh)
+        self.assertEqual(code, 0, out)
+        views = [i for i, call in enumerate(gh.calls) if call[:2] == ("pr", "view")]
+        first_dispatch = next(i for i, call in enumerate(gh.calls) if call[:2] == ("workflow", "run"))
+        self.assertEqual(len(views), 3)
+        self.assertLess(views[-1], first_dispatch)
+
+    def test_a_head_that_never_moves_is_a_failure_and_dispatches_nothing(self):
+        gh = FakeGh([pr(6), pr(7)], heads={6: ["old6"]})
+        code, out = run(gh)
+        self.assertEqual(code, 1)
+        self.assertIn("#6", out)
+        self.assertIn("did not move", out)
+        self.assertNotIn(("workflow", "run", "task-logs.yml", "--ref", "chore/pr-6"), gh.calls)
+        self.assertIn(("workflow", "run", "task-logs.yml", "--ref", "chore/pr-7"), gh.calls)
+
+    def test_unreadable_listing_output_is_a_clean_failure(self):
+        class Garbled(FakeGh):
+            def __call__(self, *args):
+                self.calls.append(args)
+                return 0, "<html>not json</html>"
+
+        code, out = run(Garbled([]))
+        self.assertEqual(code, 1)
+        self.assertIn("unreadable", out)
+
+    def test_a_label_option_without_a_value_is_a_usage_error(self):
+        gh = FakeGh([])
+        code, out = run(gh, "--label")
+        self.assertEqual(code, 2)
+        self.assertIn("--label needs a value", out)
+        self.assertEqual(gh.calls, [])
+
+    def test_a_full_page_of_results_is_flagged_as_possibly_truncated(self):
+        code, out = run(FakeGh([pr(n, "CLEAN") for n in range(1, 101)]))
+        self.assertEqual(code, 0)
+        self.assertIn("100", out)
+        self.assertIn("more", out)
+
+
 class AutomergeWorkflow(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -135,8 +183,14 @@ class AutomergeWorkflow(unittest.TestCase):
         self.assertIn("--auto --merge", arm)
         self.assertIn("automerge", arm)
 
-    def test_removing_the_label_turns_auto_merge_off(self):
-        self.assertIn("--disable-auto", self.job("disarm"))
+    def test_removing_the_label_turns_auto_merge_off_with_the_same_permissions_as_turning_it_on(self):
+        disarm = self.job("disarm")
+        self.assertIn("--disable-auto", disarm)
+        self.assertIn("contents: write", disarm)
+        self.assertIn("pull-requests: write", disarm)
+
+    def test_keep_current_runs_only_from_main_even_when_dispatched_by_hand(self):
+        self.assertIn("github.ref == 'refs/heads/main'", self.job("keep-current"))
 
     def test_a_push_to_main_runs_the_keep_current_script(self):
         self.assertIn("push:", self.text)
