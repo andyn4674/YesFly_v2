@@ -1,6 +1,6 @@
 # Task: Make close-out explain a worktree it cannot remove
 
-- **Status:** In progress
+- **Status:** Ready for review
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** none
@@ -44,6 +44,14 @@ Checks run:
 - `python -m unittest discover -s tests/tasks`: 118 pass.
 
 Not run: the task-log checker and the hosted checks, which need the commit. Not changed: `tasks/README.md` and `README.md`, which describe close-out in general terms and are not owned paths.
+
+### Follow-up implementation
+
+**Implementation SHA:** `c12b280ff162f9caf8ad837396237cf9d0c55795`. It fixes the **High** finding and one **Low** finding from the review of `f66e7d4`. The failing tests are `222b29a`.
+
+The reviewer was right: `empty_leftovers` excluded only folders equal to a registered worktree path, so `--apply` would have removed empty folders inside a live worktree, such as an empty `build/`. I reproduced it before fixing it: with `.worktrees/wt` registered, `wt/build` and `wt/src/emptysub` were both returned. The sweep now skips any folder at or under a registered worktree. A first version of the fix also skipped everything, because the main checkout is registered and contains `.worktrees`. The existing leftover tests caught that, and the main checkout is now excluded from the protected set. A failed sweep message no longer ends in a dangling `. ` when the error is not a lock error.
+
+Before state `222b29a`, which holds only the three new tests: all three failed (`test_empty_folders_inside_a_live_worktree_are_never_removed`, `test_a_leftover_beside_a_live_nested_worktree_is_removed_but_the_live_one_is_not` and `test_a_failed_sweep_message_has_no_dangling_punctuation`). After `c12b280`: 26 close-out tests pass, 121 tooling tests pass, the task-log checker reports 0 problems, and the original reproduction returns only the real leftover. Not run: the hosted checks. The approval, if any, covers this SHA only. The earlier SHA `f66e7d4` was not approved.
 
 ## Review handoff
 
