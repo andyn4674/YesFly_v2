@@ -1,6 +1,6 @@
 # Task: Keep labeled PRs current and merge them on request
 
-- **Status:** Ready for QA
+- **Status:** Complete
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** none
@@ -107,8 +107,43 @@ Findings:
 
 ## QA handoff
 
-Pending.
+**Tested SHA:** `bc602f162114f6d83ad0960b441746fe87eb88c6`. Checked-out HEAD: `9b4b4bbbda4f28d92fc1e330125aa2aa189f0a5f` (`31948f7` and `9b4b4bb` change only `tasks/`).
+
+**Passed** for `bc602f162114f6d83ad0960b441746fe87eb88c6`
+
+Commands and results (run by QA on the worktree, Compose not applicable):
+1. `git diff --quiet bc602f1… HEAD -- . ':(exclude)tasks'`: exit 0. Code is unchanged since the SHA.
+2. `python -m unittest tests.tasks.test_keep_prs_current -v`: 18 tests, OK.
+3. `python -m unittest discover -s tests/tasks`: 132 tests, OK (about 60 s).
+4. `python scripts/check_task_logs.py`: 0 problems in 13 task logs.
+5. Before states, each from `git archive` into an empty scratch directory outside the repo, run with `python -I -m unittest discover -s <tmp>/tests/tasks -p test_keep_prs_current.py`:
+   - `a6e0b7c`: 18 run, 13 errors (`main()` has no `sleep` argument) and 2 failures (`keep-current` lacks the `github.ref == 'refs/heads/main'` guard; `disarm` lacks `contents: write`). No new behavior passes.
+   - `6d4f6bc`: 8 tests error with `NotImplementedError` from the stub, and `AutomergeWorkflow` errors because the workflow file is absent. Result: 9 errors.
+6. `python scripts/keep_prs_current.py --dry-run` with `C:\Program Files\GitHub CLI` on PATH: exit 0, "No open PR carries the automerge label." Nothing changed.
+7. `python scripts/keep_prs_current.py --label`: exit 2, "--label needs a value".
+8. actionlint 1.7.12 through Docker (`MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/repo" -w /repo rhysd/actionlint:1.7.12`): exit 0, no findings.
+9. Workflow read of `.github/workflows/pr-automerge.yml`: `keep-current` has the `github.ref == 'refs/heads/main'` guard (line 56). `arm` and `disarm` both have `contents: write` and `pull-requests: write`. Only `keep-current` checks out code, and its `if` excludes `pull_request_target`. No `${{ }}` appears in any `run:` line (lines 37, 52, 76).
+
+Criteria: all three are covered by the local evidence above. Criteria 1 and 2 are exercised by the unit tests. Criterion 3's workflow claims are checked by string matching in the tests, plus the workflow read in step 9. Neither evaluates the `if` expressions at run time.
+
+Not run, and cannot be before merge:
+- Hosted behavior: `pull_request_target` labeling, auto-merge arming, `push` to `main` triggers, and `workflow_dispatch` runs satisfying the required checks on the updated head. Those workflow files run from `main`, so this PR cannot exercise them. Not claimed as working.
+- Running the script without `--dry-run`: it would update real PRs, so it was not run.
+- The GitHub-side assumptions in the reviewer's open findings (whether auto-merge with `GITHUB_TOKEN` fires the `push` run, and whether `--disable-auto` works with `contents: write`). These belong in the post-merge proof.
+
+Issues: none blocking. The reviewer's low findings (stale-listing early dispatch; the time budget against the 10-minute timeout) are not covered by any test and remain open for follow-up.
 
 ## Integration handoff
 
-Pending.
+The orchestrator accepted `bc602f162114f6d83ad0960b441746fe87eb88c6`, which has a recorded `Approved` and `Passed` for the same SHA. Commits after it change only `tasks/`. The task is complete for the repository change. The hosted behavior is not proven and is the first thing to prove after merge.
+
+Deferred review findings (low), not fixed in this task:
+- If the listing's `headRefOid` is stale, or an unrelated push lands while the PR is still behind, the first poll can see a changed head and dispatch before the background merge finishes. A later push to `main` or a manual run repairs it. The hardening is to re-read the head just before `update-branch`.
+- The wait is about 55 seconds per stuck PR. Roughly ten stuck PRs would reach the 10-minute job timeout. A healthy update returns in seconds, and the next push retries.
+
+Post-merge proof, in this order, using a real approved PR (the close-out PR is the planned one):
+1. Create the `automerge` label (`gh label create automerge`).
+2. Add it to the PR. The `arm` job should turn on auto-merge.
+3. Merge a different PR so `main` moves. The `keep-current` job should update the labeled PR and dispatch `task-logs` and `regression` on it.
+4. Confirm the dispatched runs satisfy the required checks and the PR merges. If they do not, the fallback is a token that can start workflows, which needs the human's decision.
+5. Also confirm that `--disable-auto` works when the label is removed, and that a merge made by auto-merge starts the `push` run on `main`.
