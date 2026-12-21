@@ -178,7 +178,7 @@ class AutomergeWorkflow(unittest.TestCase):
         # label jobs use pull_request, which can be tested on the PR itself.
         self.assertIn("pull_request:", self.text)
         self.assertNotIn("pull_request_target", self.text)
-        self.assertIn("types: [labeled, unlabeled]", self.text)
+        self.assertIn("types: [labeled, unlabeled, opened, reopened, ready_for_review]", self.text)
         arm = self.job("arm")
         self.assertNotIn("actions/checkout", arm)
         self.assertIn("gh pr merge", arm)
@@ -190,6 +190,21 @@ class AutomergeWorkflow(unittest.TestCase):
         for name in ("arm", "disarm"):
             with self.subTest(job=name):
                 self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", self.job(name))
+
+    def test_arming_also_happens_when_a_pr_is_opened_reopened_or_made_ready(self):
+        arm = self.job("arm")
+        for action in ("opened", "reopened", "ready_for_review"):
+            self.assertIn(f"github.event.action == '{action}'", arm)
+
+    def test_opening_arms_only_a_non_draft_pr_that_dependabot_did_not_open(self):
+        arm = self.job("arm")
+        self.assertIn("github.event.pull_request.draft == false", arm)
+        self.assertIn("github.event.pull_request.user.login != 'dependabot[bot]'", arm)
+
+    def test_the_label_path_still_arms_and_disarm_is_unchanged(self):
+        arm = self.job("arm")
+        self.assertIn("github.event.action == 'labeled' && github.event.label.name == 'automerge'", arm)
+        self.assertIn("github.event.action == 'unlabeled'", self.job("disarm"))
 
     def test_keep_current_never_runs_for_a_pull_request_event(self):
         self.assertIn("github.event_name != 'pull_request'", self.job("keep-current"))
