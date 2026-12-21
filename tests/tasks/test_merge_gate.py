@@ -232,6 +232,143 @@ class MergeGate(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
 
 
+class ScopedGate(unittest.TestCase):
+    """The gate asks the classifier first: a docs-only PR needs no task log, everything else keeps the rules."""
+
+    git = MergeGate.git
+    write = MergeGate.write
+    commit = MergeGate.commit
+
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.repo = Path(scratch.name)
+        self.git("init", "-b", "main")
+        (self.repo / "tasks").mkdir()
+        self.write("app.txt", "one\n")
+        self.write("docs/a.md", "a\n")
+        self.base = self.commit("Baseline")
+        self.git("checkout", "-b", BRANCH)
+
+    def gate(self, base="default", branch=BRANCH, extra=None):
+        env = {k: v for k, v in os.environ.items() if k != "GATE_BASE"}
+        env.update({
+            "GATE_EVENT": "pull_request", "GATE_ACTOR": "andy", "GATE_BRANCH": branch,
+            "GATE_HEAD": self.git("rev-parse", "HEAD"),
+        })
+        if base == "default":
+            base = self.base
+        if base is not None:
+            env["GATE_BASE"] = base
+        env.update(extra or {})
+        return subprocess.run(
+            [sys.executable, str(SCRIPT)], cwd=self.repo, capture_output=True, text=True,
+            encoding="utf-8", check=False, env=env,
+        )
+
+    def test_a_docs_only_pr_passes_with_no_task_log(self):
+        self.write("docs/b.md", "b\n")
+        self.write("tasks/unrelated.md", task_text(status="Ready", branch="some/other"))
+        self.commit("Docs and a task file")
+        result = self.gate()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("docs-only", result.stdout)
+
+    def test_a_root_readme_only_pr_passes_with_no_task_log(self):
+        self.write("README.md", "new\n")
+        self.commit("Readme")
+        result = self.gate()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_a_docs_pr_passes_even_when_its_own_log_is_incomplete(self):
+        self.write("docs/b.md", "b\n")
+        self.write("tasks/thing.md", task_text(status="In progress"))
+        self.commit("Docs with an open log")
+        result = self.gate()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_a_docs_plus_code_pr_with_no_log_fails(self):
+        self.write("docs/b.md", "b\n")
+        self.write("app.txt", "two\n")
+        self.commit("Docs and code")
+        result = self.gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("task log", result.stdout)
+
+    def test_a_docs_only_diff_without_gate_base_is_judged_by_the_full_rules(self):
+        self.write("docs/b.md", "b\n")
+        self.commit("Docs")
+        for base in (None, "", "0" * 40):
+            with self.subTest(base=base):
+                result = self.gate(base=base)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("task log", result.stdout)
+
+    def test_a_workflow_change_gets_the_full_rules(self):
+        self.write(".github/workflows/regression.yml", "name: x\n")
+        self.commit("Workflow")
+        self.assertEqual(self.gate().returncode, 1)
+
+    def test_a_gate_script_change_gets_the_full_rules(self):
+        self.write("scripts/merge_gate.py", "# loosened\n")
+        self.commit("Gate")
+        self.assertEqual(self.gate().returncode, 1)
+
+    def test_a_rename_out_of_docs_gets_the_full_rules(self):
+        self.git("mv", "docs/a.md", "app_a.md")
+        self.commit("Move out of docs")
+        self.assertEqual(self.gate().returncode, 1)
+
+    def full_path_pr(self):
+        self.write("app.txt", "two\n")
+        impl = self.commit("Implement")
+        self.write("tasks/thing.md", task_text(approved=impl, passed=impl))
+        self.commit("Record the log")
+        return impl
+
+    def test_a_full_path_pr_with_review_and_qa_still_passes(self):
+        self.full_path_pr()
+        result = self.gate()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_a_code_change_after_approval_still_fails_on_the_full_path(self):
+        self.full_path_pr()
+        self.write("app.txt", "late\n")
+        self.commit("Late edit")
+        result = self.gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("app.txt", result.stdout)
+
+    def test_a_docs_change_after_approval_still_fails_on_a_full_path_pr(self):
+        self.full_path_pr()
+        self.write("docs/b.md", "late docs\n")
+        self.commit("Late docs")
+        result = self.gate()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("docs/b.md", result.stdout)
+
+    def test_dependabot_and_other_events_are_still_skipped(self):
+        self.assertEqual(self.gate(extra={"GATE_ACTOR": "dependabot[bot]"}).returncode, 0)
+        self.assertEqual(self.gate(extra={"GATE_EVENT": "push"}).returncode, 0)
+
+    def test_a_feature_log_naming_the_integration_branch_is_judged_with_component_logs_as_dependencies(self):
+        integration = "feat/thing"
+        self.git("checkout", "-b", integration)
+        self.write("tasks/thing-api.md", task_text(status="Complete", branch="feat/thing-api"))
+        self.write("tasks/thing-ui.md", task_text(status="Complete", branch="feat/thing-ui"))
+        self.write("app.txt", "integrated\n")
+        impl = self.commit("Integrate the components")
+        feature = task_text(approved=impl, passed=impl, branch=integration).replace(
+            f"- **Branch:** `{integration}`",
+            f"- **Dependencies:** `tasks/thing-api.md`, `tasks/thing-ui.md`\n- **Branch:** `{integration}`",
+        )
+        self.write("tasks/thing.md", feature)
+        self.commit("Record the feature log")
+        result = self.gate(branch=integration)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("tasks/thing.md", result.stdout)
+
+
 class TaskLogsWorkflow(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

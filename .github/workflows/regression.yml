@@ -32,39 +32,77 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # Full history so the classifier can diff the PR against its merge base.
+          fetch-depth: 0
           persist-credentials: false
 
+      # The classifier runs from the base branch's copy, so a PR cannot change the rule that judges it.
+      - uses: actions/checkout@v7
+        if: ${{ github.event_name == 'pull_request' }}
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      # Decide whether the PR changes only docs. Only a pull request can be docs-only, and a base
+      # commit without the classifier gets the full path. Every later step keys off this output.
+      - name: Classify the change
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "Full path: the $EVENT event is not a pull request."
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          elif [ ! -f base/scripts/pr_scope.py ]; then
+            echo "Full path: base/scripts/pr_scope.py is missing from the base commit, so the change is not classified."
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          else
+            python3 base/scripts/pr_scope.py "$PR_BASE" "$PR_HEAD"
+          fi
+
+      - name: Say why the checks were skipped
+        if: ${{ steps.scope.outputs.docs_only == 'true' }}
+        run: echo "Docs-only pull request - the build, application suites and browser tests were skipped. Only docs/, tasks/ and the root README.md changed."
+
       - uses: actions/setup-python@v7
+        if: ${{ steps.scope.outputs.docs_only != 'true' }}
         with:
           python-version: '3.12'
 
       - name: Build and start the app
+        if: ${{ steps.scope.outputs.docs_only != 'true' }}
         run: |
           docker compose up --build -d --wait
           curl --fail --silent --show-error --retry 15 --retry-connrefused --max-time 5 http://127.0.0.1:8080/demo-data.json --output /dev/null
 
       - name: Run component checks
+        if: ${{ steps.scope.outputs.docs_only != 'true' }}
         run: |
           docker compose exec -T app python -m unittest discover -s tests/data
           docker compose exec -T app python -m unittest discover -s tests/api
           docker compose exec -T app python -m unittest discover -s tests/frontend
 
       - name: Install Playwright and Chromium
+        if: ${{ steps.scope.outputs.docs_only != 'true' }}
         run: |
           python -m pip install -r requirements-e2e.txt
           python -m playwright install --with-deps chromium
 
       - name: Test the live app
+        if: ${{ steps.scope.outputs.docs_only != 'true' }}
         run: python -m pytest tests/e2e --base-url http://127.0.0.1:8080 --tracing retain-on-failure --screenshot only-on-failure
 
       - name: Collect Compose logs on failure
-        if: ${{ failure() }}
+        if: ${{ failure() && steps.scope.outputs.docs_only != 'true' }}
         run: |
           mkdir -p test-results
           docker compose logs --no-color > test-results/compose.log
 
       - name: Upload failure artifacts
-        if: ${{ failure() }}
+        if: ${{ failure() && steps.scope.outputs.docs_only != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: austin-regression-results
@@ -72,5 +110,5 @@ jobs:
           retention-days: 7
 
       - name: Stop the app
-        if: ${{ always() }}
+        if: ${{ always() && steps.scope.outputs.docs_only != 'true' }}
         run: docker compose down
