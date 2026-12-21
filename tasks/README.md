@@ -100,6 +100,19 @@ Work steps and acceptance criteria are checkboxes. The assigned agent ticks a bo
 
 `scripts/check_task_logs.py` enforces the format rules, checks that open tasks do not share a Compose project name or host port, and runs in the Task log checks workflow. Run it locally with `python scripts/check_task_logs.py`, and its own tests with `python -m unittest discover -s tests/tasks`. It checks form only. A well-formed but wrong note still needs a reviewer to catch it. Task logs written before this format have no checkboxes. The checker holds them to the status, SHA, and index rules but not the verdict rule.
 
+## Features with several tasks
+
+A feature made of several tasks opens one PR into `main`.
+
+- The integration branch is `feat/<name>`. Work branches are `feat/<name>-<task>`, because a Git ref cannot be both `feat/x` and `feat/x/y`. Each task log names its work branch, and work branches never open PRs.
+- A feature-level log `tasks/<name>.md` names the integration branch in `Branch` and lists the component logs under `Dependencies`. Its Review handoff and QA handoff hold the `Approved` and `Passed` verdicts for the integrated implementation SHA, and the merge gate judges that log. The gate never sees the component logs.
+- The orchestrator merges component work into the integration branch locally. Review fixes and follow-ups go on the same branch and PR.
+- Open the PR as a draft. Mark it ready only after integration QA has passed and the human approves, because ready arms auto-merge.
+- `close_out.py` keeps a work branch until the feature merges and the branch is reachable from `main`.
+- A change to the gate is judged by `main`'s gate, so the PR that introduces it must satisfy the existing rules. The new rules apply to the PRs after it.
+
+A PR whose whole diff is under `docs/` or `tasks/`, or is the root `README.md`, needs none of this. See `scripts/pr_scope.py`.
+
 ## Worktree close-out
 
 Run this from the `main` checkout after a coding task's PR merges:

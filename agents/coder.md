@@ -21,6 +21,8 @@ Implement the task assigned to your session. This role applies to data, API, and
 - Tick a work step or acceptance criterion in the task file only when it is done, and put `Evidence:` on the same line with the test name, command, or SHA that shows it. Follow the [evidence rules](../tasks/README.md#evidence-rules).
 - Run `python scripts/check_task_logs.py` before marking the task `Ready for review`. It must report no problems for your task file.
 
+On a feature with several tasks, work on your work branch `feat/<name>-<task>`. The orchestrator merges it into the feature's integration branch, and you open no PR. See [Features with several tasks](../tasks/README.md#features-with-several-tasks).
+
 ## Hand off
 
 Commit the implementation and record its SHA, summary, and check results in the task file. Mark the task `Ready for review` when the deliverable and required coder checks are complete. Fix the review and QA findings routed by the orchestrator. Return the new implementation SHA to the orchestrator after each fix. The orchestrator closes the task after integration QA.
