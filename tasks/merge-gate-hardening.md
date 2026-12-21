@@ -1,6 +1,6 @@
 # Task: Make the merge gate fail closed and honour revoked verdicts
 
-- **Status:** Ready for review
+- **Status:** Ready for QA
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** `tasks/merge-gate.md`
@@ -64,7 +64,24 @@ Remaining limit: a `pull_request` run uses the PR's own workflow files, so a PR 
 
 ## Review handoff
 
-Pending.
+**Approved** for `38fad8c82b160e0ecb42df793e827a118f3f0971`
+
+Reviewed the diff from baseline `08302fd` to `38fad8c`. The head `bfe4345` differs from it only under `tasks/`.
+
+Evidence checked:
+
+- Before and after. `234a0a5` (`38fad8c~2`) differs from `38fad8c` in `scripts/merge_gate.py`, the workflow, README and orchestrator text. I ran `python -m unittest tests.tasks.test_merge_gate` on an extracted copy of `234a0a5`: 25 tests, 10 failures (revoke for `for` and `on`, abbreviated SHA, indented quote, and both workflow fail-closed tests). At `38fad8c`: 25 tests OK. The cited evidence tests exist and fail before as recorded.
+- `python -m unittest discover -s tests/tasks`: 175 tests OK. `python scripts/check_task_logs.py`: 0 problems in 18 task logs. actionlint not rerun by me; the coder's run is recorded above.
+- Compatibility. Old `TaskLog.latest` and new `standing_verdict` give identical review and QA verdicts for every `tasks/*.md` (0 differences). `python scripts/merge_gate.py` with `GATE_BRANCH=chore/merge-gate` passes at `d7143e58be672e5f0592f5509f9700bd7a1ec9d7` and at the log's last commit.
+- Adversarial cases, each under LF and CRLF, all as specified: a later negative for the same SHA revokes (full, abbreviated, either direction); a negative for another SHA does not; a later positive restores; a fenced, 4-space, tab or nested-list (4+) negative is ignored; a positive at 1 to 3 spaces counts and one at 4 spaces does not; several rounds (old SHA then a new one) leave the newest positive standing.
+- Deviation. Reading `log.sections[name]` directly is sound. It uses the same name precedence as `TaskLog.section`, goes through the same `markdown_lines` fence reader, and only avoids the `.strip()` that would drop the indent of the first line.
+- Workflow. The missing-base branch prints a reason and runs `exit 1`; the other branches are unchanged (non-PR events skip, base checkout of the base SHA, env-only event data, `contents: read`). There is no remaining pass-when-missing path. GitHub Actions docs (Context7) confirm the default Linux shell is `bash -e {0}` and a non-zero exit fails the step. The local-bash test of the step's `run:` script is sufficient for the shell logic. It cannot show that the checkout and `if:` wiring behave on a hosted runner, which the pending live PR checks cover.
+- Docs. README and `agents/orchestrator.md` describe the revocation rule, the indent and fence rule and the fail-closed step, and keep the limit that a PR can still edit the workflow files.
+
+Non-blocking observations, no change required for approval:
+
+1. `scripts/merge_gate.py:21-24`. Negative lines need the lowercase 40-hex backticked form and the words `for` or `on`. `**Changes requested** of`, `**Changes requested:**`, or an uppercase SHA do not revoke. Already stated as a limit in the handoff; consider adding it to the README.
+2. `scripts/task_queue.py` `FENCE` accepts any indent, so a 4-space-indented line starting with three backticks opens a fence and hides a later real negative verdict. This is old behaviour that the new revocation rule now relies on. Low risk; worth a follow-up.
 
 ## QA handoff
 
