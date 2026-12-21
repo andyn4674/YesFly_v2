@@ -62,7 +62,37 @@ Noted, not blocking: removing the label from a PR with no armed auto-merge turns
 
 ## QA handoff
 
-Pending.
+**Passed** for `a7c6ac33ac3a54068022f804682e8b7abf264c0a`
+
+Checked SHA: `a7c6ac33ac3a54068022f804682e8b7abf264c0a`. Branch tip: `ff8ac55be3ec637cb3f3fc3d601153d4db265b0c`. `git diff --quiet a7c6ac3 HEAD -- . ':(exclude)tasks'` exits 0, so the only later changes are under `tasks/`.
+
+Commands and results (worktree, Windows, Python):
+- `python -m unittest tests.tasks.test_keep_prs_current`: Ran 20, OK.
+- `python -m unittest discover -s tests/tasks`: Ran 134, OK (43.8 s).
+- `python scripts/check_task_logs.py`: 0 problems in 14 task logs, exit 0.
+- Before state: `git archive 08b9aa7` extracted to a scratch directory, then `python -m unittest tests.tasks.test_keep_prs_current` run there: Ran 20, FAILED (failures=4). The failures are `test_keep_current_never_runs_for_a_pull_request_event`, `test_label_jobs_run_only_for_a_pull_request_from_this_repository` (arm and disarm subtests), and `test_labeling_triggers_on_pull_request_and_never_checks_out_pr_code`. This matches the cited evidence.
+- After state: `git archive a7c6ac3` extracted to a scratch directory, same command: Ran 20, OK.
+
+Workflow read (`.github/workflows/pr-automerge.yml` at a7c6ac3):
+- Trigger is `pull_request` with `types: [labeled, unlabeled]`. No `pull_request_target` appears anywhere in the file.
+- Top-level `permissions: {}` is present.
+- `arm` and `disarm` both guard on `github.event.pull_request.head.repo.full_name == github.repository`, and both run `gh pr merge` with `--auto --merge` or `--disable-auto` using env-only PR data. Neither checks out code.
+- `keep-current` is guarded by `github.event_name != 'pull_request' && github.ref == 'refs/heads/main'`, and is the only job with a checkout (`persist-credentials: false`).
+
+Live evidence (`gh run list`/`gh run view`, all consistent with the task log):
+- 50691375872, 50691453615, 50691501113: `pull_request_target`, `startup_failure`, zero jobs, on `chore/close-out-hints` (e7b2509).
+- 50693121830: `pull_request`, head a7c6ac3, `arm` failed at "Turn on auto-merge" with `GraphQL: Pull request Pull request is a draft (enablePullRequestAutoMerge)`. `keep-current` and `disarm` skipped.
+- 50693209422: `pull_request`, head a7c6ac3, `disarm` failed at "Turn off auto-merge" with `GraphQL: Can't disable auto-merge for this pull request`. `arm` and `keep-current` skipped. This is the known and deferred noise case.
+- 50693122125 and 50693209390: `pull_request_target` `startup_failure` on a7c6ac3, consistent with the handoff note that `main` still carries the old trigger.
+- 1ad1373 `main` runs (50691592821, 50691301689) are `workflow_dispatch` and `push`, both success, consistent with `keep-current` still working on main.
+
+Criteria:
+- Label jobs trigger on `pull_request`, limited to same-repository PRs, no PR checkout, other guards kept: verified above and by the tests.
+- Labeled draft PR shows `arm` running instead of `startup_failure`: verified by run 50693121830.
+
+Not run: actionlint 1.7.12 (not part of the QA read; the coder recorded it as clean). Hosted checks on a7c6ac3 beyond the PR 29 runs above. Known and deferred, not failed: disarm red with no armed auto-merge; no test asserts top-level `permissions: {}`.
+
+Note for the orchestrator: my before-state extraction briefly used a `/tmp` directory from `mktemp`, which I removed afterward. Scratch copies are gone; no files were added to the repository.
 
 ## Integration handoff
 
