@@ -173,15 +173,26 @@ class AutomergeWorkflow(unittest.TestCase):
         ends = [i for i in later if i > start]
         return self.text[start: min(ends) if ends else len(self.text)]
 
-    def test_labeling_runs_trusted_base_branch_code_without_checking_out_the_pr(self):
-        self.assertIn("pull_request_target:", self.text)
+    def test_labeling_triggers_on_pull_request_and_never_checks_out_pr_code(self):
+        # pull_request_target runs of this workflow ended in startup_failure with no jobs, so the
+        # label jobs use pull_request, which can be tested on the PR itself.
+        self.assertIn("pull_request:", self.text)
+        self.assertNotIn("pull_request_target", self.text)
         self.assertIn("types: [labeled, unlabeled]", self.text)
-        self.assertNotIn("pull_request:", self.text.replace("pull_request_target:", ""))
         arm = self.job("arm")
         self.assertNotIn("actions/checkout", arm)
         self.assertIn("gh pr merge", arm)
         self.assertIn("--auto --merge", arm)
+        self.assertIn("github.event_name == 'pull_request'", arm)
         self.assertIn("automerge", arm)
+
+    def test_label_jobs_run_only_for_a_pull_request_from_this_repository(self):
+        for name in ("arm", "disarm"):
+            with self.subTest(job=name):
+                self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", self.job(name))
+
+    def test_keep_current_never_runs_for_a_pull_request_event(self):
+        self.assertIn("github.event_name != 'pull_request'", self.job("keep-current"))
 
     def test_removing_the_label_turns_auto_merge_off_with_the_same_permissions_as_turning_it_on(self):
         disarm = self.job("disarm")
