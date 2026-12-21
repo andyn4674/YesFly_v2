@@ -5,7 +5,7 @@
 - **Owner:** Orchestrator session
 - **Dependencies:** `tasks/automerge-trigger-fix.md`, `tasks/automerge-permissions-test.md`
 - **Spec:** this file, `tasks/pr-freshness.md` and `.github/workflows/pr-automerge.yml`
-- **Baseline commit:** `bd561c8d61d96a473ab0ea9b8a3bca6bb73e54b5`
+- **Baseline commit:** `133bc25d874bc4075c4654c7a5f81f0c378599ac`
 - **Branch:** `chore/merge-gate`
 - **Worktree:** `.worktrees/merge-gate`
 - **Owned paths:** `scripts/merge_gate.py`, `tests/tasks/test_merge_gate.py`, `.github/workflows/task-logs.yml`, `.github/workflows/pr-automerge.yml`, `tests/tasks/test_keep_prs_current.py`, `README.md`, `agents/orchestrator.md`, `tasks/merge-gate.md`
