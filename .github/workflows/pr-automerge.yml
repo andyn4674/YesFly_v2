@@ -1,7 +1,9 @@
 name: PR automerge
 
-# Adding the automerge label is the human's approval to merge. It turns on auto-merge, which waits
-# for the required checks. A push to main brings every labeled PR that fell behind up to date.
+# Auto-merge turns on when a non-draft PR from this repository is opened, reopened or marked ready
+# (Dependabot PRs have their own flow), or when the automerge label is added by hand. It waits for
+# the required checks, and the merge gate in task-logs.yml refuses the merge until the PR's task log
+# records review and QA. The human's approval lives in that process. Removing the label turns it off. A push to main brings every PR that is labeled or has auto-merge on, and fell behind, up to date.
 # The ruleset requires a branch to be current, and GITHUB_TOKEN updates start no workflow runs,
 # so scripts/keep_prs_current.py dispatches the required workflows on each updated branch.
 #
@@ -13,7 +15,7 @@ name: PR automerge
 # the PR, and receive PR data only through environment variables.
 on:
   pull_request:
-    types: [labeled, unlabeled]
+    types: [labeled, unlabeled, opened, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
@@ -26,7 +28,7 @@ concurrency:
 
 jobs:
   arm:
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.action == 'labeled' && github.event.label.name == 'automerge' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.action == 'labeled' && github.event.label.name == 'automerge') || ((github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'ready_for_review') && github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -76,5 +78,5 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Update labeled PRs that fell behind
+      - name: Update labeled or armed PRs that fell behind
         run: python scripts/keep_prs_current.py

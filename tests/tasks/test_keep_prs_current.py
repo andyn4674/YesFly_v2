@@ -13,8 +13,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import keep_prs_current as kpc  # noqa: E402
 
 
-def pr(number, state="BEHIND", draft=False, fork=False, branch=None):
+def pr(number, state="BEHIND", draft=False, fork=False, branch=None, labels=("automerge",), armed=False):
     return {
+        "labels": [{"name": name} for name in labels],
+        "autoMergeRequest": {"enabledBy": {"login": "someone"}} if armed else None,
         "number": number,
         "isDraft": draft,
         "mergeStateStatus": state,
@@ -65,13 +67,54 @@ class KeepPrsCurrent(unittest.TestCase):
             ("workflow", "run", "regression.yml", "--ref", "chore/pr-7"),
         ])
 
-    def test_only_prs_with_the_label_are_requested(self):
+    def test_the_listing_asks_for_open_prs_with_their_labels_and_auto_merge_state(self):
         gh = FakeGh([])
         run(gh)
         listing = next(call for call in gh.calls if call[:2] == ("pr", "list"))
-        self.assertIn("--label", listing)
-        self.assertEqual(listing[listing.index("--label") + 1], "automerge")
         self.assertIn("open", listing)
+        fields = listing[listing.index("--json") + 1].split(",")
+        self.assertIn("labels", fields)
+        self.assertIn("autoMergeRequest", fields)
+
+    def test_a_pr_with_auto_merge_on_and_no_label_is_updated_and_dispatched(self):
+        gh = FakeGh([pr(9, labels=(), armed=True)])
+        code, out = run(gh)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(gh.writes(), [
+            ("pr", "update-branch", "9"),
+            ("workflow", "run", "task-logs.yml", "--ref", "chore/pr-9"),
+            ("workflow", "run", "regression.yml", "--ref", "chore/pr-9"),
+        ])
+
+    def test_a_pr_with_neither_the_label_nor_auto_merge_is_ignored(self):
+        gh = FakeGh([pr(10, labels=("docs",), armed=False)])
+        code, out = run(gh)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(gh.writes(), [])
+        self.assertNotIn("#10", out)
+        self.assertIn("No open PR", out)
+
+    def test_a_pr_that_is_both_labeled_and_armed_is_handled_once(self):
+        gh = FakeGh([pr(11, armed=True)])
+        code, out = run(gh)
+        self.assertEqual(code, 0, out)
+        self.assertEqual([c for c in gh.writes() if c[:2] == ("pr", "update-branch")], [("pr", "update-branch", "11")])
+        self.assertEqual(len([c for c in gh.writes() if c[:2] == ("workflow", "run")]), 2)
+
+    def test_an_armed_draft_or_fork_pr_is_still_skipped_with_a_reason(self):
+        gh = FakeGh([pr(12, draft=True, labels=(), armed=True), pr(13, fork=True, labels=(), armed=True)])
+        code, out = run(gh)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(gh.writes(), [])
+        self.assertIn("draft", out)
+        self.assertIn("fork", out)
+
+    def test_a_custom_label_selects_prs_with_that_label_and_armed_ones(self):
+        gh = FakeGh([pr(14, labels=("ship",)), pr(15, labels=("automerge",)), pr(16, labels=(), armed=True)])
+        code, out = run(gh, "--label", "ship")
+        self.assertEqual(code, 0, out)
+        updated = [c[2] for c in gh.writes() if c[:2] == ("pr", "update-branch")]
+        self.assertEqual(updated, ["14", "16"])
 
     def test_prs_that_are_not_behind_are_left_alone_with_a_reason(self):
         gh = FakeGh([pr(1, "CLEAN"), pr(2, "BLOCKED"), pr(3, "DIRTY"), pr(4, "UNKNOWN"),
@@ -178,7 +221,7 @@ class AutomergeWorkflow(unittest.TestCase):
         # label jobs use pull_request, which can be tested on the PR itself.
         self.assertIn("pull_request:", self.text)
         self.assertNotIn("pull_request_target", self.text)
-        self.assertIn("types: [labeled, unlabeled]", self.text)
+        self.assertIn("types: [labeled, unlabeled, opened, reopened, ready_for_review]", self.text)
         arm = self.job("arm")
         self.assertNotIn("actions/checkout", arm)
         self.assertIn("gh pr merge", arm)
@@ -190,6 +233,21 @@ class AutomergeWorkflow(unittest.TestCase):
         for name in ("arm", "disarm"):
             with self.subTest(job=name):
                 self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", self.job(name))
+
+    def test_arming_also_happens_when_a_pr_is_opened_reopened_or_made_ready(self):
+        arm = self.job("arm")
+        for action in ("opened", "reopened", "ready_for_review"):
+            self.assertIn(f"github.event.action == '{action}'", arm)
+
+    def test_opening_arms_only_a_non_draft_pr_that_dependabot_did_not_open(self):
+        arm = self.job("arm")
+        self.assertIn("github.event.pull_request.draft == false", arm)
+        self.assertIn("github.event.pull_request.user.login != 'dependabot[bot]'", arm)
+
+    def test_the_label_path_still_arms_and_disarm_is_unchanged(self):
+        arm = self.job("arm")
+        self.assertIn("github.event.action == 'labeled' && github.event.label.name == 'automerge'", arm)
+        self.assertIn("github.event.action == 'unlabeled'", self.job("disarm"))
 
     def test_keep_current_never_runs_for_a_pull_request_event(self):
         self.assertIn("github.event_name != 'pull_request'", self.job("keep-current"))

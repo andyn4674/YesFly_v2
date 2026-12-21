@@ -33,6 +33,31 @@ jobs:
       - name: Check task logs
         run: python scripts/check_task_logs.py
 
+      # The gate runs the base branch's script, so a PR cannot change the rule that judges it.
+      # Skipped for runs that are not pull requests, where the base commit is not defined.
+      - uses: actions/checkout@v7
+        if: ${{ github.event_name == 'pull_request' }}
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - name: Merge gate
+        env:
+          GATE_EVENT: ${{ github.event_name }}
+          GATE_ACTOR: ${{ github.event.pull_request.user.login }}
+          GATE_BRANCH: ${{ github.event.pull_request.head.ref }}
+          GATE_HEAD: ${{ github.event.pull_request.head.sha }}
+        # The PR that introduces the gate has no base copy to run. Say so instead of failing it.
+        run: |
+          if [ "$GATE_EVENT" != pull_request ]; then
+            echo "Merge gate skipped: the $GATE_EVENT event is not a pull request."
+          elif [ ! -f base/scripts/merge_gate.py ]; then
+            echo "Merge gate not run: the base commit has no scripts/merge_gate.py yet."
+          else
+            python base/scripts/merge_gate.py
+          fi
+
       - name: Publish the task index
         if: ${{ always() }}
         run: python scripts/check_task_logs.py --index >> "$GITHUB_STEP_SUMMARY"
