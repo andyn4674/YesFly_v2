@@ -8,7 +8,7 @@
 - **Baseline commit:** `133bc25d874bc4075c4654c7a5f81f0c378599ac`
 - **Branch:** `chore/merge-gate`
 - **Worktree:** `.worktrees/merge-gate`
-- **Owned paths:** `scripts/merge_gate.py`, `tests/tasks/test_merge_gate.py`, `.github/workflows/task-logs.yml`, `.github/workflows/pr-automerge.yml`, `tests/tasks/test_keep_prs_current.py`, `README.md`, `agents/orchestrator.md`, `tasks/merge-gate.md`
+- **Owned paths:** `scripts/merge_gate.py`, `tests/tasks/test_merge_gate.py`, `.github/workflows/task-logs.yml`, `.github/workflows/pr-automerge.yml`, `scripts/keep_prs_current.py`, `tests/tasks/test_keep_prs_current.py`, `README.md`, `agents/orchestrator.md`, `tasks/merge-gate.md`
 
 ## Objective
 
@@ -27,6 +27,8 @@ The human chose to stop adding the `automerge` label by hand. Auto-merge should 
 - [x] Implement `scripts/merge_gate.py` and the step in `task-logs.yml`, using the base copy. Evidence: `tests/tasks/test_merge_gate.py::TaskLogsWorkflow::test_the_gate_runs_from_a_separate_checkout_of_the_base_branch`, `tests/tasks/test_merge_gate.py::TaskLogsWorkflow::test_event_data_reaches_the_gate_only_through_env`, failing at `4b96b76~1`, passing at `4b96b76`.
 - [x] Change the workflow tests in `tests/tasks/test_keep_prs_current.py` to expect arming on opened, reopened and ready_for_review, and watch them fail. Then change `pr-automerge.yml`. Evidence: `tests/tasks/test_keep_prs_current.py::AutomergeWorkflow::test_arming_also_happens_when_a_pr_is_opened_reopened_or_made_ready`, `tests/tasks/test_keep_prs_current.py::AutomergeWorkflow::test_opening_arms_only_a_non_draft_pr_that_dependabot_did_not_open`, `tests/tasks/test_keep_prs_current.py::AutomergeWorkflow::test_the_label_path_still_arms_and_disarm_is_unchanged`, `tests/tasks/test_keep_prs_current.py::AutomergeWorkflow::test_labeling_triggers_on_pull_request_and_never_checks_out_pr_code`, failing at `13d1ca6~1`, passing at `13d1ca6`.
 - [x] Document the flow in `README.md` and `agents/orchestrator.md`, including the limit above. Evidence: 510d73e.
+- [x] Extend `scripts/keep_prs_current.py` to also update and dispatch for open, non-draft, same-repository PRs with auto-merge enabled, handling a labeled and armed PR once, and extend the FakeGh tests first. Evidence: `tests/tasks/test_keep_prs_current.py::KeepPrsCurrent::test_the_listing_asks_for_open_prs_with_their_labels_and_auto_merge_state`, `tests/tasks/test_keep_prs_current.py::KeepPrsCurrent::test_a_pr_with_neither_the_label_nor_auto_merge_is_ignored`, `tests/tasks/test_keep_prs_current.py::KeepPrsCurrent::test_a_custom_label_selects_prs_with_that_label_and_armed_ones`, `tests/tasks/test_keep_prs_current.py::KeepPrsCurrent::test_a_pr_with_auto_merge_on_and_no_label_is_updated_and_dispatched`, `tests/tasks/test_keep_prs_current.py::KeepPrsCurrent::test_a_pr_that_is_both_labeled_and_armed_is_handled_once`, `tests/tasks/test_keep_prs_current.py::KeepPrsCurrent::test_an_armed_draft_or_fork_pr_is_still_skipped_with_a_reason`, the first three failing at `d7143e5~1`, all passing at `d7143e5`.
+- [x] Update the README sentence and the `pr-automerge.yml` comment that said only labeled PRs are kept current, and add the `KEEP_CURRENT_TOKEN` expiry guidance to `agents/orchestrator.md`. Evidence: d7143e5.
 
 ## Acceptance criteria
 
@@ -64,6 +66,21 @@ Stated limit: a `pull_request` run uses the PR's own workflow files, so a PR can
 Other findings for the orchestrator:
 - `scripts/keep_prs_current.py` lists only PRs with the `automerge` label, so a PR armed on open without the label will not be brought up to date after another merge and can stall behind the branch-current rule. Not changed here, since it is outside the stated design.
 - The gate reads the task log from the PR merge-ref checkout, and checks ancestry and changes against the PR head SHA.
+
+## Implementation handoff, second round
+
+The coordinator extended the task after the first handoff. The bootstrap behaviour (the gate step passes with a notice when the base commit has no `scripts/merge_gate.py`) was accepted as is.
+
+Implementation commit: `d7143e5` (`d7143e58be672e5f0592f5509f9700bd7a1ec9d7`), which supersedes `510d73e`. Commits: failing tests `87de919`, implementation, workflow comment and docs `d7143e5`. Only `tasks/` changes follow it.
+
+Summary:
+- `scripts/keep_prs_current.py` lists all open PRs once, with the `labels` and `autoMergeRequest` fields (both are listed by the gh manual for `gh pr list --json`, checked with Context7), and keeps those that carry the label or have auto-merge on. A PR that is both appears once in the listing, so it is handled once. Skip reasons (draft, fork, conflicts, not behind), exit codes, the head-moved wait, dry-run output and the truncation warning are unchanged. The empty message is now "No open PR carries the automerge label or has auto-merge on." The truncation warning now speaks of open PRs, since the listing is no longer filtered by label, so a repository with more than 100 open PRs can truncate sooner.
+- The README sentence and the `pr-automerge.yml` comment now say labeled or armed PRs. Not changed: the keep-current job still uses GITHUB_TOKEN and no secret.
+- `agents/orchestrator.md` has a short note on the `KEEP_CURRENT_TOKEN` expiry (no later than 2027-03-20) and what to do. No workflow uses the secret.
+
+Checks: before the implementation, `python -m unittest tests.tasks.test_keep_prs_current` at `87de919` ran 29 tests with 3 failures (the listing fields, the ignored unlabeled and unarmed PR, and the custom label test). The other new tests pass there because the stand-in gh returns every PR regardless of the filter, so they guard the selection logic rather than prove the old listing. After `d7143e5` they pass (OK). `python -m unittest discover -s tests/tasks` ran 162 tests, OK. `python scripts/check_task_logs.py` reported 0 problems in 17 task logs. actionlint `rhysd/actionlint:1.7.12` via PowerShell exited 0.
+
+Unrun: the live check against GitHub (pending until a draft PR exists, as above) and a real `gh pr list` call to see the new JSON fields against this repository.
 
 ## Review handoff
 
