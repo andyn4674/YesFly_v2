@@ -5,10 +5,14 @@ name: PR automerge
 # The ruleset requires a branch to be current, and GITHUB_TOKEN updates start no workflow runs,
 # so scripts/keep_prs_current.py dispatches the required workflows on each updated branch.
 #
-# The label jobs use pull_request_target so they run this file from main, and they never check
-# out or run code from the PR. PR data reaches the shell only through environment variables.
+# The label jobs use pull_request. A first version used the base-branch variant of that trigger, and
+# every run of it ended in startup_failure with no jobs and no message, so the label did nothing. pull_request
+# can also be tested on the PR that changes this file. The trade-off is that a pull_request run
+# uses the version of this file in the PR, so add the label only after the PR's contents are
+# approved. The jobs run only for a PR from this repository, never check out or run code from
+# the PR, and receive PR data only through environment variables.
 on:
-  pull_request_target:
+  pull_request:
     types: [labeled, unlabeled]
   push:
     branches: [main]
@@ -22,7 +26,7 @@ concurrency:
 
 jobs:
   arm:
-    if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'labeled' && github.event.label.name == 'automerge' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.action == 'labeled' && github.event.label.name == 'automerge' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -37,7 +41,7 @@ jobs:
         run: gh pr merge "$PR_NUMBER" --repo "$REPO" --auto --merge
 
   disarm:
-    if: ${{ github.event_name == 'pull_request_target' && github.event.action == 'unlabeled' && github.event.label.name == 'automerge' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.action == 'unlabeled' && github.event.label.name == 'automerge' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -53,7 +57,7 @@ jobs:
 
   keep-current:
     # A manual dispatch from another branch must not run that branch's code with these grants.
-    if: ${{ github.event_name != 'pull_request_target' && github.ref == 'refs/heads/main' }}
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
