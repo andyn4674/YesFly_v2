@@ -1,6 +1,6 @@
 # Task: Make the automerge label job start
 
-- **Status:** Ready for review
+- **Status:** Ready for QA
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** `tasks/pr-freshness.md`
@@ -51,7 +51,14 @@ Trade-off for the reviewer: a `pull_request` workflow runs the version of the fi
 
 ## Review handoff
 
-Pending.
+**Approved** for `a7c6ac33ac3a54068022f804682e8b7abf264c0a`
+
+Reviewer checks, diff against baseline `1ad1373`:
+- Tests: `python -m unittest tests.tasks.test_keep_prs_current` passes 20 at the current branch head, whose workflow file equals `a7c6ac3`. At `08b9aa7` (tests only, old workflow) it fails with 4 failures: `test_labeling_triggers_on_pull_request_and_never_checks_out_pr_code`, `test_keep_current_never_runs_for_a_pull_request_event`, and `test_label_jobs_run_only_for_a_pull_request_from_this_repository` for `arm` and `disarm`. The before state differs outside `tasks/`.
+- Security: top-level `permissions: {}` is kept. Write grants exist only on `arm`, `disarm` and `keep-current`. Both label jobs carry the `head.repo.full_name == github.repository` guard, contain no checkout, and pass PR data only through env. `keep-current` keeps `github.event_name != 'pull_request' && github.ref == 'refs/heads/main'`, so it cannot run for label events, and it is the only job with a checkout, which is not a PR checkout. `push` and `workflow_dispatch` triggers are unchanged.
+- Task log: `python scripts/check_task_logs.py` reports 0 problems.
+
+Noted, not blocking: removing the label from a PR with no armed auto-merge turns `disarm` red (deferred as agreed). The pull_request trade-off (a same-repository PR can edit this file and run it with write grants once labeled) is documented in the workflow comment and the handoff. The live arm and disarm run ids (50693121830, 50693209422) were not re-verified by the reviewer.
 
 ## QA handoff
 
