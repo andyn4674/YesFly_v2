@@ -85,7 +85,40 @@ Non-blocking observations, no change required for approval:
 
 ## QA handoff
 
-Pending.
+**Passed** for `38fad8c82b160e0ecb42df793e827a118f3f0971`
+
+QA ran on approved SHA `38fad8c82b160e0ecb42df793e827a118f3f0971`. The checked-out HEAD is `88bebf63d70a82bcc5dd9a0e1c43c46b1cc1ee51`, which differs from it only under `tasks/`. `git diff --quiet 38fad8c HEAD -- . ':(exclude)tasks'` exits 0. Checks ran in the worktree, and before-state checks ran on `git archive 234a0a5` extracted to scratch.
+
+Commands and results:
+
+- `python -m unittest tests.tasks.test_merge_gate -v`: 25 tests, OK.
+- `python -m unittest discover -s tests/tasks`: 175 tests, OK.
+- `python scripts/check_task_logs.py`: 0 problems in 18 task logs, exit 0.
+- actionlint: `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/repo" -w /repo rhysd/actionlint:1.7.12`, exit 0, no output. Docker was available.
+- Before state: `python -I` on the `234a0a5` extract, `tests.tasks.test_merge_gate`: 25 tests, 10 failures. They are the two revoke tests for `for` and `on`, the abbreviated-SHA revoke, the indented quote (3 subtests), and the two workflow fail-closed tests. This matches the coder's record.
+
+Synthetic-repo checks of `scripts/merge_gate.py` through `python -I` on the `38fad8c` scripts. The `234a0a5` result is shown for comparison.
+
+- (a) Complete, Approved and Passed for one ancestor SHA, only `tasks/` changed after: after PASS (exit 0), before PASS.
+- (b) (a) plus a later `**Changes requested** for` for that SHA: after FAIL (exit 1), reason "The review handoff has no standing line starting **Approved** for ...". Before PASS, which is the bug.
+- (c) (b) plus a later `**Approved** for` for that SHA: after PASS, before PASS.
+- (d) `**Failed** on` for a different SHA only: after PASS, before PASS.
+- (e1) A four-space indented `**Changes requested** for` after the Approved: after PASS, before PASS. The indented line is ignored.
+- (e2) The same negative line inside a fenced block: after PASS, before PASS. Ignored.
+- (e3) Only a four-space indented `**Approved** for` and no real verdict: after FAIL (exit 1), same review reason. Before PASS. This is an extra case.
+- (f1) Status `Ready for QA`: FAIL, "Status is Ready for QA, not Complete." Same before and after.
+- (f2) No task log names the branch: FAIL, "no task log under tasks/ has Branch `chore/x`". Same before and after.
+- (f3) Actor `dependabot[bot]` with a pull_request event: SKIP, exit 0, "Dependabot PRs use their own auto-merge flow." Same before and after.
+- (f4) Push event: SKIP, exit 0, "the push event is not a pull request." Same before and after.
+
+Workflow step, extracted from `.github/workflows/task-logs.yml` and run with `bash -e`:
+
+- Base copy absent: prints "Merge gate failed: base/scripts/merge_gate.py is missing from the base commit, so the gate cannot judge this pull request." and exits 1.
+- Base copy present: runs `python base/scripts/merge_gate.py`, which prints the Passed message and exits 0.
+
+Workflow read-through: there is no pass-when-missing path. The base copy comes from a separate checkout of `github.event.pull_request.base.sha` at `path: base`. Event data reaches the gate step only through its `env:` block. Top-level `permissions` is `contents: read`. Each checkout sets `persist-credentials: false`.
+
+Verdict: Passed for the approved SHA. Two checks need a live GitHub run and are pending for the orchestrator, not failed. (1) This PR's own gate run on GitHub. (2) A throwaway draft PR whose branch log is not Complete, which should fail the gate on GitHub with the reason shown. The hosted-runner checkout and `if:` wiring are covered only by these live runs. Limit unchanged: a PR can still edit the workflow files. Known items from the brief were not failed.
 
 ## Integration handoff
 
