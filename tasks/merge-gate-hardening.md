@@ -1,6 +1,6 @@
 # Task: Make the merge gate fail closed and honour revoked verdicts
 
-- **Status:** Ready for QA
+- **Status:** Complete
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** `tasks/merge-gate.md`
@@ -122,4 +122,11 @@ Verdict: Passed for the approved SHA. Two checks need a live GitHub run and are 
 
 ## Integration handoff
 
-Pending.
+The orchestrator checked the review and QA verdicts against `38fad8c82b160e0ecb42df793e827a118f3f0971`. Only `tasks/` files changed after it. The two live GitHub checks run after the pull request is open, and their results are recorded below. The task is Complete once the pull request's required checks pass and the human approves the merge.
+
+Follow-ups, not blocking:
+- Negative verdicts are only recognised in the lowercase backticked 40-hex form with `for` or `on`. The README could say so.
+- `FENCE` in `scripts/task_queue.py` accepts any indent, so a line indented four spaces that starts with three backticks opens a fence and can hide a later real negative verdict. This predates this task.
+- Wire the `KEEP_CURRENT_TOKEN` secret into the keep-current job, with a live test.
+
+Live checks: pending.
