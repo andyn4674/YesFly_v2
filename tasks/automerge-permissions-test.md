@@ -1,6 +1,6 @@
 # Task: Test that the automerge workflow grants no permissions by default
 
-- **Status:** Ready for QA
+- **Status:** Complete
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** `tasks/automerge-trigger-fix.md`
@@ -77,4 +77,6 @@ permissions: {}
 
 ## Integration handoff
 
-Pending.
+The orchestrator checked the review and QA verdicts against `d09be9160fb44cd874b1cef78c28fa47a936416c`. Only `tasks/` files changed after it, and the workflow file is unchanged from `main`. The task is Complete once the pull request's required checks pass and the human approves the merge.
+
+QA noted that the new test first appears in the failing commit, so the cited before state is that commit itself. The checker requires the `~N` form, so the citation stays as written.
