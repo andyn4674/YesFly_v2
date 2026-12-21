@@ -1,6 +1,6 @@
 # Task: Merge every PR automatically once review and QA are recorded
 
-- **Status:** Ready for review
+- **Status:** Ready for QA
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** `tasks/automerge-trigger-fix.md`, `tasks/automerge-permissions-test.md`
@@ -84,7 +84,23 @@ Unrun: the live check against GitHub (pending until a draft PR exists, as above)
 
 ## Review handoff
 
-Pending.
+**Approved** for `d7143e58be672e5f0592f5509f9700bd7a1ec9d7`
+
+Reviewed the whole branch diff against baseline `133bc25` (HEAD `b7ef2c1` differs from the reviewed SHA only under `tasks/`). The reviewed SHA supersedes `510d73e`.
+
+Evidence:
+- Before states differ outside `tasks/`: `4b96b76~1` is `5bd34d5` (tests only, no `scripts/merge_gate.py`), `13d1ca6~1` is `4b96b76`, `d7143e5~1` is `87de919`. Archived `5bd34d5` and ran `python -m unittest tests.tasks.test_merge_gate tests.tasks.test_keep_prs_current`: 36 tests, 17 failures (ten gate tests, two `task-logs.yml` tests, the three `AutomergeWorkflow` arming tests, and the keep-current tests that the cited arming evidence lists). Archived `87de919` and ran `tests.tasks.test_keep_prs_current`: 29 tests, 3 failures, matching the handoff.
+- At `d7143e5`: `python -m unittest discover -s tests/tasks` ran 162 tests, OK; `python scripts/check_task_logs.py` reported 0 problems in 17 task logs. Not rerun by me: actionlint (docker).
+- Gate rules: Complete status, Approved and Passed verdicts resolved with `as_commit` and compared as full commits, `git merge-base --is-ancestor`, `git diff --name-only approved head` restricted to `tasks/`, zero or two logs for the branch fail, Dependabot and non-`pull_request` events skip. Event data is read only from `GATE_*` env. Each rule has a test.
+- `task-logs.yml`: base checkout uses `github.event.pull_request.base.sha`, `path: base`, `persist-credentials: false`, pull_request only. `python base/scripts/merge_gate.py` puts `base/scripts` first on `sys.path`, so the helper imports (`check_task_logs`, `task_queue`) are also the base copies. Permissions stay `contents: read`. Event data reaches the shell only through env. The bootstrap pass ("Merge gate not run") tests a file in the base checkout, which a PR cannot alter, so it stops applying once the gate is on `main`. It is not a bypass after bootstrap. A PR that edits the workflow can still remove the step, which README and orchestrator state honestly.
+- `pr-automerge.yml`: arm on opened, reopened and ready_for_review requires same repository, `draft == false` and author not `dependabot[bot]`. The label path, disarm, empty top-level `permissions`, no checkout and env-only data are unchanged.
+- `keep_prs_current.py`: one unfiltered listing, then `wanted()` (label or `autoMergeRequest`), so a labeled and armed PR appears once. Draft, fork and conflict skips, exit codes, head-moved wait, dry-run and the truncation warning are preserved. The three tests that fail before the change cover the listing fields, the ignored unlabeled and unarmed PR, and the custom label. FakeGh ignoring the filter means the others guard selection logic, not the old command. I judge that sufficient because the selection is now pure Python over the listing. The `gh` field names come from the manual as recorded in the handoff; a real `gh pr list` call is unrun.
+- Docs: README and `agents/orchestrator.md` state that a PR can still edit the workflow files and that only human review or a ruleset closes it. The token note is accurate (2026-12-20 plus 90 days is 2027-03-20; the creation date and lifetime are the coder's statement and I could not verify them), says no workflow uses the secret, and tells the human to rotate it and never to ask for, print, store or log the value.
+
+Non-blocking observations, for the orchestrator to route or defer:
+1. Low. `scripts/merge_gate.py:20-21` with `task_queue.TaskLog.latest`: the latest matching line wins, so a later `**Changes requested** for` or `**Failed** for` on the same SHA does not revoke an earlier `**Approved**` or `**Passed**` line. Reproduced with a synthetic log (Approved then Changes requested, Passed then Failed for one SHA): the gate extracts both SHAs. Status must still be `Complete`, so the orchestrator's check is the backstop. Because both lines must name the same SHA and the quoted-line case can only substitute an older SHA that must still equal the other verdict, the known deferred quoted-verdict issue fails closed here, except that indentation of four or more spaces still matches `^\s*`. A tighter rule (a later non-Approved verdict in the section voids it) would close the first case.
+2. Info. The gate trusts a PR-authored log: a PR that adds its own log with self-written verdicts passes. This is inherent to the design and covered by the stated limit (human review of the PR).
+3. Info. keep-current now lists all open PRs, so with more than 100 open PRs a labeled or armed one can fall outside the page; the warning is printed.
 
 ## QA handoff
 
