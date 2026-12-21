@@ -129,4 +129,6 @@ Follow-ups, not blocking:
 - `FENCE` in `scripts/task_queue.py` accepts any indent, so a line indented four spaces that starts with three backticks opens a fence and can hide a later real negative verdict. This predates this task.
 - Wire the `KEEP_CURRENT_TOKEN` secret into the keep-current job, with a live test.
 
-Live checks: pending.
+Live checks, run on GitHub:
+- This task's own pull request (PR 32) passed the gate. The `task-logs` run was 50733429892, and its log shows `Merge gate passed: tasks/merge-gate-hardening.md is Complete with review and QA for one SHA that the head extends only within tasks/.`
+- A throwaway draft pull request (PR 33) from a branch whose task log had Status In progress failed the gate. The `task-logs` run was 50734332728, and its log shows `Merge gate failed for tasks/gate-fail-probe.md:` and `Status is In progress, not Complete.` The PR was closed unmerged and its branch deleted.
