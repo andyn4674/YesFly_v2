@@ -261,9 +261,18 @@ class AutomergeWorkflow(unittest.TestCase):
     def test_keep_current_runs_only_from_main_even_when_dispatched_by_hand(self):
         self.assertIn("github.ref == 'refs/heads/main'", self.job("keep-current"))
 
-    def test_a_push_to_main_runs_the_keep_current_script(self):
-        self.assertIn("push:", self.text)
-        self.assertIn("branches: [main]", self.text)
+    def triggers(self):
+        return self.text[self.text.index("\non:"): self.text.index("\npermissions:")]
+
+    def test_there_is_no_push_trigger_so_a_push_to_main_does_not_update_prs(self):
+        triggers = self.triggers()
+        self.assertNotIn("push:", triggers)
+        self.assertNotIn("branches:", triggers)
+
+    def test_the_manual_dispatch_trigger_stays(self):
+        self.assertIn("workflow_dispatch:", self.triggers())
+
+    def test_a_manual_dispatch_runs_the_keep_current_script(self):
         keep = self.job("keep-current")
         self.assertIn("python scripts/keep_prs_current.py", keep)
         self.assertIn("actions: write", keep)
