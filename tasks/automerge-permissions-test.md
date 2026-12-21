@@ -57,7 +57,23 @@ permissions: {}
 
 ## QA handoff
 
-Pending.
+- **Approved SHA tested:** `d09be9160fb44cd874b1cef78c28fa47a936416c`. **Checked-out HEAD:** `81bd7419c23ad0a633e19681c1e6ce14137b3dcb`. `git diff --quiet d09be9160fb44cd874b1cef78c28fa47a936416c HEAD -- . ':(exclude)tasks'` exit 0, so code is unchanged since approval.
+- **Commands and results (worktree, HEAD):**
+  - `python -m unittest tests.tasks.test_keep_prs_current -v`: 21 tests, OK.
+  - `python -m unittest discover -s tests/tasks`: 142 tests, OK.
+  - `python scripts/check_task_logs.py`: 0 problems in 16 task logs, exit 0 (run after this entry was written).
+- **Before/after (`git archive` into scratch, run with `python -I`):**
+  - `fbacc87`: `AutomergeWorkflow` 8 tests, 1 failure. `test_nothing_is_granted_by_default_and_each_job_declares_its_own_permissions` fails with `AssertionError: '\npermissions: {}\n' not found` (top-level line missing).
+  - `d09be91`: `AutomergeWorkflow` 8 tests, OK, including the new test.
+- **Workflow:** `git diff main -- .github/workflows/pr-automerge.yml` is empty at HEAD.
+- **Mutation (scratch copy of `d09be91`, nothing committed):** removed `disarm`'s `permissions:` block (`contents: write`, `pull-requests: write`). The new test fails for `job='disarm'` with two assertion failures (`'\n    permissions:\n' not found`, `'contents: write' not found`). This closes the `disarm` gap in the review handoff.
+- **Criteria:** both acceptance criteria verified on the approved SHA.
+- **Observations (non-blocking):**
+  - The task's Work and acceptance evidence cites the failing state as `fbacc87~0`. The test is first added in `fbacc87` (absent at `1ade9aa`), so the before state is `fbacc87` itself, where the test exists and the top-level line is missing. The substance is met, but the citation should read `fbacc87`.
+  - The per-job check and the top-level check are text matches, as the reviewer noted.
+- **Verdict:**
+
+**Passed** for `d09be9160fb44cd874b1cef78c28fa47a936416c`
 
 ## Integration handoff
 
