@@ -3,7 +3,9 @@
 Run from the root of the PR checkout. The workflow runs the base branch's copy of this
 script, so a PR cannot change the rule that judges it. Event data arrives in the
 environment: GATE_EVENT, GATE_ACTOR, GATE_BRANCH (the PR head branch) and GATE_HEAD
-(the PR head SHA). Exit 0 passes or skips, exit 1 fails with the reasons printed.
+(the PR head SHA), plus GATE_BASE (the PR base SHA). A PR whose whole diff is docs-only
+(see pr_scope.py) needs no task log. A missing GATE_BASE or any uncertainty means the full
+rules. Exit 0 passes or skips, exit 1 fails with the reasons printed.
 """
 
 import os
@@ -13,6 +15,7 @@ import sys
 from pathlib import Path
 
 from check_task_logs import git_changed_between
+import pr_scope
 from task_queue import TaskLog, as_commit, markdown_lines
 
 REVIEW_SECTIONS = ("review handoff", "reviewer handoff")
@@ -102,6 +105,11 @@ def main(env=None):
     if not branch or not head:
         print("Merge gate failed: GATE_BRANCH and GATE_HEAD are required for a pull request.")
         return 1
+    scope, why = pr_scope.decide(env.get("GATE_BASE", ""), head)
+    if scope == pr_scope.DOCS_ONLY:
+        print(f"Merge gate passed: {why[0].lower()}{why[1:]} A docs-only PR needs no task log, review or QA.")
+        return 0
+    print(why)
     matches = [
         log for log in (TaskLog.read(path) for path in sorted(Path("tasks").glob("*.md")) if path.name != "README.md")
         if log.branch == branch

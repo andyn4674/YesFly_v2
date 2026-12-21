@@ -48,6 +48,7 @@ jobs:
           GATE_ACTOR: ${{ github.event.pull_request.user.login }}
           GATE_BRANCH: ${{ github.event.pull_request.head.ref }}
           GATE_HEAD: ${{ github.event.pull_request.head.sha }}
+          GATE_BASE: ${{ github.event.pull_request.base.sha }}
         # Fail closed: a pull request whose base has no gate script is not judged, so it is not passed.
         run: |
           if [ "$GATE_EVENT" != pull_request ]; then

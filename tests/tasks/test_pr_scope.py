@@ -169,9 +169,9 @@ class CommandLine(GitRepo):
         self.assertIn("full", result.stdout.lower())
 
     def test_missing_shas_give_full(self):
-        for args in ((), ("", ""), (self.base, "")):
+        for number, args in enumerate(((), ("", ""), (self.base, ""))):
             with self.subTest(args=args):
-                out = self.scratch / f"out{len(args)}{bool(args and args[-1])}"
+                out = self.scratch / f"out{number}"
                 result = self.cli(*args, output=out)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(out.read_text(encoding="utf-8").split(), ["docs_only=false"])
