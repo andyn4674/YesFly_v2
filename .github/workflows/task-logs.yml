@@ -48,12 +48,13 @@ jobs:
           GATE_ACTOR: ${{ github.event.pull_request.user.login }}
           GATE_BRANCH: ${{ github.event.pull_request.head.ref }}
           GATE_HEAD: ${{ github.event.pull_request.head.sha }}
-        # The PR that introduces the gate has no base copy to run. Say so instead of failing it.
+        # Fail closed: a pull request whose base has no gate script is not judged, so it is not passed.
         run: |
           if [ "$GATE_EVENT" != pull_request ]; then
             echo "Merge gate skipped: the $GATE_EVENT event is not a pull request."
           elif [ ! -f base/scripts/merge_gate.py ]; then
-            echo "Merge gate not run: the base commit has no scripts/merge_gate.py yet."
+            echo "Merge gate failed: base/scripts/merge_gate.py is missing from the base commit, so the gate cannot judge this pull request."
+            exit 1
           else
             python base/scripts/merge_gate.py
           fi

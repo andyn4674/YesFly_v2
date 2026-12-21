@@ -13,12 +13,18 @@ import sys
 from pathlib import Path
 
 from check_task_logs import git_changed_between
-from task_queue import TaskLog, as_commit
+from task_queue import TaskLog, as_commit, markdown_lines
 
 REVIEW_SECTIONS = ("review handoff", "reviewer handoff")
 QA_SECTIONS = ("qa handoff", "component qa handoff")
-APPROVED = re.compile(r"^\s*(?:-\s+)?\*\*Approved\*\* for `([0-9a-f]{7,40})`")
-PASSED = re.compile(r"^\s*(?:-\s+)?\*\*Passed\*\* for `([0-9a-f]{7,40})`")
+# A verdict starts its line, or its list item, with at most three spaces of indent. Four or more
+# spaces make an indented code block, which quotes a verdict and does not record one.
+SHA = r"`([0-9a-f]{7,40})`"
+LEAD = r"^ {0,3}(?:[-*+]\s+)?"
+APPROVED = re.compile(LEAD + r"\*\*Approved\*\* for " + SHA)
+CHANGES_REQUESTED = re.compile(LEAD + r"\*\*Changes requested\*\* (?:for|on) " + SHA)
+PASSED = re.compile(LEAD + r"\*\*Passed\*\* for " + SHA)
+FAILED = re.compile(LEAD + r"\*\*Failed\*\* (?:for|on) " + SHA)
 DEPENDABOT = "dependabot[bot]"
 
 
@@ -28,18 +34,38 @@ def is_ancestor(ancestor, head):
     ).returncode == 0
 
 
+def standing_verdict(log, sections, positive, negative):
+    """The latest positive verdict that no later negative verdict for the same SHA revokes.
+
+    Returns the matched groups, or an empty tuple. Lines in fenced examples do not count.
+    """
+    root = log.path.parent.parent
+    standing = []
+    # Not log.section(), which strips the text and would drop the indent of a first line.
+    text = next(("\n".join(log.sections[name]) for name in sections if name in log.sections), "")
+    for line, fenced in markdown_lines(text):
+        if fenced:
+            continue
+        if match := positive.match(line):
+            standing.append(match.groups())
+        elif match := negative.match(line):
+            revoked = as_commit(root, match.group(1)) or match.group(1)
+            standing = [item for item in standing if (as_commit(root, item[0]) or item[0]) != revoked]
+    return standing[-1] if standing else ()
+
+
 def problems_for(log, head):
     """Reasons the log does not permit a merge of head. Empty when it does."""
     problems = []
     if log.status != "Complete":
         problems.append(f"Status is {log.status}, not Complete.")
     root = log.path.parent.parent
-    review = log.latest(REVIEW_SECTIONS, APPROVED)
-    qa = log.latest(QA_SECTIONS, PASSED)
+    review = standing_verdict(log, REVIEW_SECTIONS, APPROVED, CHANGES_REQUESTED)
+    qa = standing_verdict(log, QA_SECTIONS, PASSED, FAILED)
     if not review:
-        problems.append("The review handoff has no line starting **Approved** for with a backticked SHA.")
+        problems.append("The review handoff has no standing line starting **Approved** for with a backticked SHA. A later **Changes requested** for the same SHA revokes it.")
     if not qa:
-        problems.append("The QA handoff has no line starting **Passed** for with a backticked SHA.")
+        problems.append("The QA handoff has no standing line starting **Passed** for with a backticked SHA. A later **Failed** for the same SHA revokes it.")
     if not (review and qa):
         return problems
     approved, passed = as_commit(root, review[0]), as_commit(root, qa[0])
