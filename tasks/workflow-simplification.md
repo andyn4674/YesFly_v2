@@ -120,4 +120,7 @@ The orchestrator confirmed `**Approved** for` and `**Passed** for` lines for `b8
 
 This pull request is judged by the gate on `main`, which has no `scripts/pr_scope.py`, so it takes the full path. The live checks run after the push and are recorded below.
 
-Live checks: pending.
+Live checks, run on GitHub:
+- This task's own pull request (PR 34) took the full path. The classify step printed `Full path: base/scripts/pr_scope.py is missing from the base commit, so the change is not classified.` The `task-logs` run was 50746846793 and the `regression` run was 50746846745. The gate passed it as Complete with review and QA, and the Compose build, application suites and Playwright ran and succeeded.
+- A docs-only pull request after the merge: its run links and results are in that pull request's description.
+- Still not run on GitHub: a docs-plus-code pull request, a rename across the docs boundary, a workflow change, and a manual dispatch of the keep-current job. QA covered these against temporary git repositories.
