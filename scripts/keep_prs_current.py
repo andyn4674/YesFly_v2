@@ -1,7 +1,7 @@
-"""Bring labeled pull requests up to date with main and rerun their required checks.
+"""Bring labeled or auto-merge-armed pull requests up to date with main and rerun their required checks.
 
 A PR is handled only when it is open, not a draft, from this repository, carries the label
-(default: automerge), and GitHub reports it as BEHIND the base branch. The ruleset requires a
+(default: automerge) or has auto-merge enabled, and GitHub reports it as BEHIND the base branch. The ruleset requires a
 branch to be current before it merges, so a PR that falls behind would otherwise wait forever.
 
 After `gh pr update-branch`, the script waits until the PR's head commit changes, then dispatches
@@ -47,6 +47,11 @@ def skip_reason(item):
     return ""
 
 
+def wanted(item, label):
+    names = [entry.get("name") for entry in item.get("labels") or [] if isinstance(entry, dict)]
+    return label in names or bool(item.get("autoMergeRequest"))
+
+
 def head_moved(gh, number, old, sleep):
     """Poll until the PR's head commit is no longer `old`. Returns the new head, or "" on timeout."""
     for attempt in range(HEAD_ATTEMPTS):
@@ -75,8 +80,8 @@ def main(argv, gh=None, sleep=time.sleep):
             return 2
         label = args[position]
 
-    code, text = gh("pr", "list", "--state", "open", "--label", label,
-                    "--json", "number,isDraft,mergeStateStatus,headRefName,headRefOid,isCrossRepository",
+    code, text = gh("pr", "list", "--state", "open",
+                    "--json", "number,isDraft,mergeStateStatus,headRefName,headRefOid,isCrossRepository,labels,autoMergeRequest",
                     "--limit", str(PAGE))
     if code != 0:
         print(f"Could not list pull requests: {text}")
@@ -86,11 +91,13 @@ def main(argv, gh=None, sleep=time.sleep):
     except ValueError:
         print(f"Could not read the pull request list: unreadable output {text[:80]!r}")
         return 1
-    if not prs:
-        print(f"No open PR carries the {label} label.")
-        return 0
     if len(prs) >= PAGE:
-        print(f"Only the first {PAGE} labeled PRs were listed; more may exist.")
+        print(f"Only the first {PAGE} open PRs were listed; more may exist.")
+    # A PR with the label and auto-merge on appears once in the listing, so it is handled once.
+    prs = [item for item in prs if wanted(item, label)]
+    if not prs:
+        print(f"No open PR carries the {label} label or has auto-merge on.")
+        return 0
 
     failed = False
     for item in prs:

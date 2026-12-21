@@ -3,7 +3,7 @@ name: PR automerge
 # Auto-merge turns on when a non-draft PR from this repository is opened, reopened or marked ready
 # (Dependabot PRs have their own flow), or when the automerge label is added by hand. It waits for
 # the required checks, and the merge gate in task-logs.yml refuses the merge until the PR's task log
-# records review and QA. The human's approval lives in that process. Removing the label turns it off. A push to main brings every labeled PR that fell behind up to date.
+# records review and QA. The human's approval lives in that process. Removing the label turns it off. A push to main brings every PR that is labeled or has auto-merge on, and fell behind, up to date.
 # The ruleset requires a branch to be current, and GITHUB_TOKEN updates start no workflow runs,
 # so scripts/keep_prs_current.py dispatches the required workflows on each updated branch.
 #
@@ -78,5 +78,5 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Update labeled PRs that fell behind
+      - name: Update labeled or armed PRs that fell behind
         run: python scripts/keep_prs_current.py
