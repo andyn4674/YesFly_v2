@@ -18,7 +18,6 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions: {}
 
 concurrency:
   group: pr-automerge-${{ github.event_name }}-${{ github.event.pull_request.number || 'main' }}

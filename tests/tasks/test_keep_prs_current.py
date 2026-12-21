@@ -210,6 +210,12 @@ class AutomergeWorkflow(unittest.TestCase):
         self.assertIn("python scripts/keep_prs_current.py", keep)
         self.assertIn("actions: write", keep)
 
+    def test_nothing_is_granted_by_default_and_each_job_declares_its_own_permissions(self):
+        self.assertIn("\npermissions: {}\n", self.text)
+        for name in ("arm", "disarm", "keep-current"):
+            with self.subTest(job=name):
+                self.assertIn("\n    permissions:\n", self.job(name))
+
     def test_event_data_never_reaches_a_shell_command_directly(self):
         for line in self.text.splitlines():
             if line.strip().startswith(("run:", "gh ", "python ")):
