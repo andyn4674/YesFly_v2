@@ -1,6 +1,6 @@
 # Task: Simplify the agentic workflow in one change
 
-- **Status:** Ready for QA
+- **Status:** Complete
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** `tasks/merge-gate.md`, `tasks/merge-gate-hardening.md`, `tasks/pr-freshness.md`
@@ -116,4 +116,8 @@ Run `python -m unittest tests.tasks.test_pr_scope tests.tasks.test_merge_gate te
 
 ## Integration handoff
 
-Pending.
+The orchestrator confirmed `**Approved** for` and `**Passed** for` lines for `b8e40d4564eb025d98dce52b126ba6b678ea7a1e` in this log. Only `tasks/` files changed after that SHA. The human approved the push and one draft pull request on 2026-12-21, and asked that the rule for edits after approval stay as it is.
+
+This pull request is judged by the gate on `main`, which has no `scripts/pr_scope.py`, so it takes the full path. The live checks run after the push and are recorded below.
+
+Live checks: pending.
