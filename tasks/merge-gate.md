@@ -104,7 +104,37 @@ Non-blocking observations, for the orchestrator to route or defer:
 
 ## QA handoff
 
-Pending.
+QA of the approved SHA. Approved SHA `d7143e58be672e5f0592f5509f9700bd7a1ec9d7`. Checked-out HEAD `a74b6c285fc54b61dbcb60b9f4f2daaa7753178d`. `git diff --quiet d7143e5 HEAD -- . ':(exclude)tasks'` exits 0, so the only difference is under `tasks/`. The second-round commits are the same code that the reviewer approved.
+
+**Passed** for `d7143e58be672e5f0592f5509f9700bd7a1ec9d7`
+
+Commands and results, run from the worktree unless noted:
+- `python -m unittest tests.tasks.test_merge_gate tests.tasks.test_keep_prs_current -v`: 41 tests, OK. Every test named in the acceptance criteria and in the Work evidence is in this run and passes.
+- `python -m unittest discover -s tests/tasks`: 162 tests, OK.
+- `python scripts/check_task_logs.py`: 0 problems in 17 task logs.
+- actionlint, `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/repo" -w /repo rhysd/actionlint:1.7.12`: exit 0, no output. Docker was available.
+- Before states, from `git archive` extracted into the QA scratch directory and run with `python -I` (Windows paths):
+  - `5bd34d5`, both target modules: 36 tests, 17 failures. The failing tests are the 10 gate tests, 2 `TaskLogsWorkflow` tests, and 5 arming and labeling tests in `AutomergeWorkflow`. This matches the coder's claim.
+  - `87de919`, both target modules: 41 tests, 3 failures, all in `KeepPrsCurrent`: the listing fields, the unlabeled and unarmed PR being ignored, and the custom label. This matches the claim.
+  - `d7143e5`: 41 tests, OK.
+- Gate, run by hand on synthetic git repos in the QA scratch directory with `python -I`, `scripts/` on `sys.path`, and the `GATE_*` variables set. Printed reasons:
+  - PASS, Complete with Approved and Passed for one ancestor SHA, only `tasks/` changed after it: `Merge gate passed: tasks/feat.md is Complete with review and QA for one SHA that the head extends only within tasks/.` exit 0.
+  - FAIL, status `Ready for QA`: `Status is Ready for QA, not Complete.` exit 1.
+  - FAIL, mismatched verdict SHAs: `Review and QA verdicts are not for the same SHA (...).` exit 1.
+  - FAIL, no log names the branch: `no task log under tasks/ has Branch \`other/y\`. Add a small task file for this PR (see tasks/README.md)...` exit 1.
+  - FAIL, a non-`tasks/` change after the SHA: `Files outside tasks/ changed after the approved SHA ...: notes.txt. A new implementation SHA needs new review and QA.` exit 1.
+  - SKIP, actor `dependabot[bot]`: `Merge gate skipped: Dependabot PRs use their own auto-merge flow.` exit 0.
+  - SKIP, event `push`: `Merge gate skipped: the push event is not a pull request.` exit 0.
+  - The not-an-ancestor rule was not run by hand. The unit test covers it.
+- `python scripts/keep_prs_current.py --dry-run` against the real repository: exit 0, `No open PR carries the automerge label or has auto-merge on.` No PR is open, so the new `labels` and `autoMergeRequest` fields were accepted by `gh` but not exercised on a real PR.
+- Workflow read:
+  - `task-logs.yml`: the gate step runs `python base/scripts/merge_gate.py` from a `base/` checkout of `github.event.pull_request.base.sha`, with `persist-credentials: false` and only on `pull_request`. Event data reaches the step only through `env`. The top-level permission is `contents: read`.
+  - `pr-automerge.yml`: top-level `permissions: {}`. The arm job runs only for a `pull_request` from the same repository, and then for the `automerge` label, or for `opened`, `reopened` or `ready_for_review` with `draft == false` and author not `dependabot[bot]`. The arm and disarm jobs have no checkout. The keep-current job checks out only on a `main` push or dispatch and has `persist-credentials: false`. Event data reaches shells only through `env`.
+
+Not verified, and not failed:
+- Live PR check: the gate on this task's own PR, and the throwaway draft PR that must fail. Pending, to be run by the orchestrator. No run ids exist yet.
+- The hosted runner's behaviour for the base checkout and the `opened` arming. Not simulated.
+- The known and accepted items: the bootstrap "Merge gate not run" pass, a later `Changes requested` or `Failed` line not revoking an earlier verdict, and a PR editing the workflow files.
 
 ## Integration handoff
 
