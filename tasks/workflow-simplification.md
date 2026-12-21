@@ -84,7 +84,35 @@ Run `python -m unittest tests.tasks.test_pr_scope tests.tasks.test_merge_gate te
 
 ## QA handoff
 
-Pending.
+**Passed** for `b8e40d4564eb025d98dce52b126ba6b678ea7a1e`
+
+- **Tested SHA:** `b8e40d4564eb025d98dce52b126ba6b678ea7a1e`. Checked-out HEAD is `178aba4`. `git diff --quiet b8e40d4 HEAD -- . ':(exclude)tasks'` exits 0, so the code tested is the approved code.
+- **Workflow used:** the four target modules, the full tasks suite, the task-log checker and actionlint were run in the worktree. The before state was run from `git archive 62ea230` extracted to a scratch directory. The before-state run used a small wrapper that puts the extracted tree first on `sys.path`, because `python -I -m unittest` cannot import `tests` from a directory it does not add to the path. The scenarios used real temporary git repositories in scratch with the `scripts/` from b8e40d4, and the gate ran with `python -I`. Compose and Playwright were not run, since no application code changed.
+- **Before state (62ea230):** `tests.tasks.test_pr_scope tests.tasks.test_merge_gate tests.tasks.test_ci_workflows tests.tasks.test_keep_prs_current`: 84 tests, 6 failures, 11 errors. This matches the coder's claim.
+- **After state (b8e40d4):**
+  - The four target modules, `-v`: 101 tests, OK.
+  - `python -m unittest discover -s tests/tasks`: 222 tests, OK.
+  - `python scripts/check_task_logs.py`: 0 problems in 19 task logs.
+  - actionlint `rhysd/actionlint:1.7.12` through Docker on the worktree: no findings, exit 0.
+- **Scenarios, scripts from b8e40d4 against real temporary repositories:**
+  1. Docs-only PR (`docs/a.md`, `docs/new/guide2.md`, root `README.md`, `tasks/notes.md`): `pr_scope` prints docs-only and writes `docs_only=true`. The gate exits 0 with no task log.
+  2. Docs plus code (`web/app.js` changed): `pr_scope` prints full and writes `docs_only=false`. With no task log the gate exits 1 with "no task log under tasks/ has Branch `feat`". With a log at `Status: In progress` it exits 1 with "Status is In progress, not Complete." With a Complete log that has `Approved` and `Passed` for the ancestor code commit it exits 0.
+  3. Rename `docs/a.md` to `web/a.md`: full, with `web/a.md` listed. The diff lists both sides. Rename `web/b.md` to `docs/b.md`: full, with `web/b.md` listed. Both gates exit 1 with no task log.
+  4. `.github/workflows/x.yml`: full, gate exit 1 with no log. `scripts/merge_gate.py`: full, gate exit 1 with no log.
+  5. Implementation commit C1 approved, then C2 changes `web/app.js`, then the log for C1: full. The gate exits 1 with "Files outside tasks/ changed after the approved SHA <C1>: web/app.js. A new implementation SHA needs new review and QA." A tasks-only commit after C1 instead: the gate exits 0.
+  6. A feature branch merged a newer main that changed `scripts/pr_scope.py`, and the branch touches only `docs/a.md`: docs-only against the new main, `docs_only=true`, gate exit 0.
+  7. Missing `GATE_BASE` on a docs-only diff: gate full, "could not determine the changed paths ('' is not a commit SHA)", exit 1 (it then fails on the missing log). `pr_scope` with one argument: full, "no pull request base and head SHAs were given", `docs_only=false`, exit 0. Unknown 40-hex base SHA: full with the git error, gate exit 1. Not a git repository: full, gate exit 1.
+- **Regression classify step (extracted from b8e40d4 `regression.yml` lines 56 to 64, run under `bash` with a cleared environment):** with `base/scripts/pr_scope.py` absent it prints "Full path: base/scripts/pr_scope.py is missing from the base commit ..." and `docs_only=false`. With it present and a docs-only diff it prints docs-only and `docs_only=true`.
+- **Workflows:**
+  - `regression.yml`: job `regression` and the `on:` block are unchanged from ee787b7. Every step after the classifier except the one notice step is gated on `steps.scope.outputs.docs_only != 'true'`: setup-python, build and start, component checks, Playwright install, live tests, Compose log collection, artifact upload and Compose stop (the last two and the teardown use `failure()` or `always()` with the same gate).
+  - `task-logs.yml`: job `task-logs` and the triggers are unchanged. The only change is `GATE_BASE` in the merge gate's env.
+  - `pr-automerge.yml`: triggers are `pull_request` (labeled, unlabeled, opened, reopened, ready_for_review) and `workflow_dispatch` only. No `push` and no `schedule`. The keep-current job runs only for non-pull_request events on `refs/heads/main`. A grep over `.github/` finds `keep_prs_current.py` only in that dispatch job. `KEEP_CURRENT_TOKEN` appears in no workflow.
+- **Docs:** `README.md`, `AGENTS.md`, `agents/orchestrator.md`, `agents/coder.md` and `tasks/README.md` were read against the behaviour observed above. They are accurate and consistent: the manual `gh pr update-branch` route with the `workflow_dispatch` as the second choice, the docs-only path, one integration PR per feature with work branches that never open PRs, and the transition note. A grep finds no remaining claim that a push to `main` updates PRs or that every PR needs a task log.
+- **Findings:** none blocking. Two non-blocking observations, which do not fail the verdict:
+  - N1: a docs-only gate pass reads "Merge gate passed: scope is docs-only: all 4 changed paths ..." because the lowercased classifier text is embedded after a colon. It is cosmetic.
+  - N2: outside a git repository the gate prints git's `git diff` usage text before the full-path reason. The outcome (full) is correct, but the output is noisy.
+- **Pending, not run (GitHub side, the orchestrator's later live step; nothing was pushed and no PR was opened):** a docs-only PR skipping the heavy steps while `regression` and `task-logs` both report green; a docs-plus-code PR running them; a rename across the docs boundary; a workflow change on the full path; the base-copy classifier fallback on a real PR; keep-current with no push trigger and a manual dispatch still working. None of these is a failure.
+- **Status:** left as `Ready for QA` for the orchestrator.
 
 ## Integration handoff
 
