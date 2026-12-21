@@ -5,7 +5,12 @@ A local branch is removed only when all of these hold:
   - its worktree, if it has one, has no uncommitted changes,
   - if a task log under tasks/ names it in its Branch field, that log has Status Complete.
 A merged, clean branch that no task log names, such as a chore or docs branch, is removed too.
-Anything else is kept and the reason is printed. The branch you are on is never touched.
+Anything else is kept and the reason is printed. The branch you are on is never touched, and the
+base branch is never listed.
+
+On Windows a worktree cannot be deleted while any program, such as a shell or an editor, has that
+folder open. The script then keeps the branch, says so, and exits 1. Close the program and rerun
+with --apply. It also removes an empty folder left behind under .worktrees/ that no worktree uses.
 
 Usage, from the base branch's checkout:
   python scripts/close_out.py             dry run: list what would be removed
@@ -33,6 +38,8 @@ def decide(entry):
         reasons.append("worktree has uncommitted changes")
     if entry["status"] not in (None, "Complete"):
         reasons.append(f"task is {entry['status']}")
+    if not reasons and entry.get("current"):
+        reasons.append("it is checked out here; switch to the base branch and rerun")
     return reasons
 
 
@@ -84,7 +91,7 @@ def gather(base, tasks_dir):
     logs = task_logs(tasks_dir)
     entries = []
     for branch in git("for-each-ref", "refs/heads", "--format=%(refname:short)").stdout.split():
-        if branch in (base, current):
+        if branch == base:
             continue
         path = trees.get(branch)
         if path == main_path:
@@ -93,12 +100,45 @@ def gather(base, tasks_dir):
         entries.append({
             "branch": branch,
             "path": path,
+            "current": branch == current,
             "merged": git("merge-base", "--is-ancestor", branch, base).returncode == 0,
             "clean": path is None or not git("-C", path, "status", "--porcelain").stdout.strip(),
             "status": status,
             "project": project,
         })
     return entries
+
+
+LOCKED = ("permission denied", "being used by another process", "resource busy")
+
+
+def removal_hint(stderr, path):
+    """Explain a failed worktree removal that looks like a folder another program has open."""
+    if any(marker in stderr.lower() for marker in LOCKED):
+        return (f"another program may have {path} open. Close it (a shell or editor in that folder"
+                " is the usual cause), then rerun: python scripts/close_out.py --apply")
+    return ""
+
+
+def empty_leftovers(root, registered):
+    """Empty folders under .worktrees/ that no worktree uses, such as one a failed removal left."""
+    base = Path(root) / ".worktrees"
+    if not base.is_dir():
+        return []
+    # The main checkout is registered too, and it contains .worktrees, so it does not count as one
+    # of the worktrees to protect.
+    here = base.resolve()
+    taken = {tree for tree in (Path(path).resolve() for path in registered)
+             if tree != here and tree not in here.parents}
+
+    def inside_a_worktree(folder):
+        resolved = folder.resolve()
+        return any(resolved == tree or tree in resolved.parents for tree in taken)
+
+    return sorted(
+        folder for folder in base.rglob("*")
+        if folder.is_dir() and not inside_a_worktree(folder) and not any(folder.iterdir())
+    )
 
 
 def compose_down(project):
@@ -126,7 +166,9 @@ def main(argv):
         if item["path"]:
             result = git("worktree", "remove", item["path"])
             if result.returncode != 0:
-                print(f"kept     {item['branch']}: worktree not removed ({result.stderr.strip()})")
+                hint = removal_hint(result.stderr, item["path"])
+                print(f"kept     {item['branch']}: worktree not removed ({result.stderr.strip()})"
+                      + (f"\n         {hint}" if hint else ""))
                 exit_code = 1
                 continue
         result = git("branch", "-d", item["branch"])
@@ -135,6 +177,19 @@ def main(argv):
             exit_code = 1
         else:
             print(f"removed  {item['branch']}")
+    trees = worktrees()
+    for folder in empty_leftovers(next(iter(trees.values()), "."), trees.values()):
+        if apply:
+            try:
+                folder.rmdir()
+            except OSError as error:
+                hint = removal_hint(error.strerror or "", folder)
+                print(f"kept     empty folder {folder}: {error.strerror}" + (f". {hint}" if hint else ""))
+                exit_code = 1
+            else:
+                print(f"removed  empty folder {folder}")
+        else:
+            print(f"would remove empty folder {folder}")
     return exit_code
 
 
