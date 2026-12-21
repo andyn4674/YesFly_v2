@@ -67,7 +67,7 @@ Other findings for the orchestrator:
 - `scripts/keep_prs_current.py` lists only PRs with the `automerge` label, so a PR armed on open without the label will not be brought up to date after another merge and can stall behind the branch-current rule. Not changed here, since it is outside the stated design.
 - The gate reads the task log from the PR merge-ref checkout, and checks ancestry and changes against the PR head SHA.
 
-## Implementation handoff, second round
+### Second round
 
 The coordinator extended the task after the first handoff. The bootstrap behaviour (the gate step passes with a notice when the base commit has no `scripts/merge_gate.py`) was accepted as is.
 
