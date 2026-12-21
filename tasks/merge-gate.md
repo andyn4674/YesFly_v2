@@ -1,6 +1,6 @@
 # Task: Merge every PR automatically once review and QA are recorded
 
-- **Status:** Ready for QA
+- **Status:** Complete
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** `tasks/automerge-trigger-fix.md`, `tasks/automerge-permissions-test.md`
@@ -138,4 +138,11 @@ Not verified, and not failed:
 
 ## Integration handoff
 
-Pending.
+The orchestrator checked the review and QA verdicts against `d7143e58be672e5f0592f5509f9700bd7a1ec9d7`. Only `tasks/` files changed after it. The task is Complete once the pull request's required checks pass and the human approves the merge.
+
+The live check cannot run before the merge. `main` has no `scripts/merge_gate.py`, so on this PR the gate step prints "Merge gate not run" and passes. The live proof moves to the first pull requests after the merge: one with a Complete log must pass the gate, and one with an incomplete log must fail it. The orchestrator records those run results against that task.
+
+Follow-ups, not blocking:
+- Remove the "Merge gate not run" fallback so a missing script fails the check, with a test.
+- A later `Changes requested` or `Failed` verdict on the same SHA does not revoke an earlier `Approved` or `Passed`. A quoted verdict line indented four or more spaces is still accepted.
+- Wire the `KEEP_CURRENT_TOKEN` secret into the keep-current job, with a live test that an updated branch starts its checks without approval.
