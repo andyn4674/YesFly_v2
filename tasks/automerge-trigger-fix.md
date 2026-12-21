@@ -1,6 +1,6 @@
 # Task: Make the automerge label job start
 
-- **Status:** Ready for QA
+- **Status:** Complete
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** `tasks/pr-freshness.md`
@@ -96,4 +96,9 @@ Note for the orchestrator: my before-state extraction briefly used a `/tmp` dire
 
 ## Integration handoff
 
-Pending.
+The orchestrator checked the review and QA verdicts against `a7c6ac33ac3a54068022f804682e8b7abf264c0a`. Only `tasks/` files changed after it. The task is Complete once the pull request's required checks pass and the human approves the merge.
+
+Follow-ups, not blocking:
+- No test asserts the top-level `permissions: {}` in the workflow.
+- `disarm` turns red when the label is removed from a pull request with no armed auto-merge. Check `autoMergeRequest` first.
+- The label job runs the workflow file as it exists on the pull request, so add the `automerge` label only after approving that pull request's contents.
