@@ -1,6 +1,6 @@
 # Task: Test that the automerge workflow grants no permissions by default
 
-- **Status:** Ready for review
+- **Status:** Ready for QA
 - **Role:** Coder
 - **Owner:** Orchestrator session
 - **Dependencies:** `tasks/automerge-trigger-fix.md`
@@ -38,7 +38,22 @@ Run `python -m unittest tests.tasks.test_keep_prs_current -v`, `python -m unitte
 
 ## Review handoff
 
-Pending.
+**Approved** for `d09be9160fb44cd874b1cef78c28fa47a936416c`.
+
+- **Reviewed:** the test diff `bd561c8..d09be91` (one test, 6 lines, `tests/tasks/test_keep_prs_current.py`). `HEAD` differs from the reviewed SHA only under `tasks/`.
+- **Soundness:** the top-level check is `"
+permissions: {}
+"`, so it needs the line to start in column 0 and cannot match a comment (`# permissions: {}`) or an indented job-level line. The job check is `"
+    permissions:
+"` (4-space indent, no inline value) searched in the slice from `job()`, which is bounded by the next job name, so another job's block cannot satisfy it. Steps and `with:` are indented deeper.
+- **Before and after (rerun from `git archive` extractions):** `fbacc87` fails `AutomergeWorkflow` with 1 failure at the `"
+permissions: {}
+"` assertion (8 tests ran). `d09be91` passes all 8. The two commits differ outside `tasks/` (workflow line).
+- **Mutation proof (reviewer-run on scratch copies of `d09be91`, nothing committed):** removing `arm`'s `permissions:` block fails at the job assertion; removing `keep-current`'s block fails the same way; commenting out the top-level line as `# permissions: {}` fails. This closes the coder's unrun gap for the per-job assertion, so no further proof is needed.
+- **Workflow:** `git diff main -- .github/workflows/pr-automerge.yml` is empty at `d09be91`.
+- **Checks:** `python -m unittest discover -s tests/tasks` 142 tests OK; `python scripts/check_task_logs.py` reported 0 problems.
+- **Findings:** none blocking. Observation only: the assertions are text matches, so a job-level `permissions: {}` inline form would not count as a declared block. That is acceptable here since all three jobs grant scopes.
+- **Unrun:** `disarm` was not mutated separately; it uses the same assertion path as `arm`.
 
 ## QA handoff
 
